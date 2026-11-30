@@ -147,6 +147,33 @@ export const ProposalSection = ({
             </Select>
           </InputWrapper>
 
+          {conferenceData!.conference.topics.length > 0 && (
+            <InputWrapper
+              required={true}
+              title={<FormattedMessage id="cfp.trackLabel" />}
+              description={<FormattedMessage id="cfp.topicDescription" />}
+            >
+              <Select
+                {...select("topic")}
+                required={true}
+                errors={getErrors("validationTopic")}
+              >
+                <FormattedMessage id="cfp.selectTrack">
+                  {(txt) => (
+                    <option value="" disabled={true}>
+                      {txt}
+                    </option>
+                  )}
+                </FormattedMessage>
+                {conferenceData!.conference.topics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </option>
+                ))}
+              </Select>
+            </InputWrapper>
+          )}
+
           <InputWrapper
             required={true}
             title={<FormattedMessage id="cfp.audienceLevelLabel" />}

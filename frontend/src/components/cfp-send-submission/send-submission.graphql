@@ -11,6 +11,7 @@ mutation SendSubmission($input: SendSubmissionInput!, $language: String!) {
       errors {
         validationTitle: title
         validationAbstract: abstract
+        validationTopic: topic
         validationLanguages: languages
         validationType: type
         validationDuration: duration

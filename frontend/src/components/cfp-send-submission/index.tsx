@@ -57,6 +57,7 @@ export const CfpSendSubmission = () => {
           conference: code,
           title: input.title,
           abstract: input.abstract,
+          topic: input.topic,
           languages: input.languages,
           type: input.type,
           duration: input.length,

@@ -35,6 +35,7 @@ import { ProposalSection } from "./proposal-section";
 export type GetErrorsKey =
   | "validationTitle"
   | "validationAbstract"
+  | "validationTopic"
   | "validationLanguages"
   | "validationType"
   | "validationDuration"
@@ -64,6 +65,7 @@ export type CfpFormFields = ParticipantFormFields & {
   audienceLevel: string;
   abstract: { it?: string; en?: string };
   notes: string;
+  topic: string;
   languages: string[];
   tags: string[];
   speakerLevel: string;
@@ -85,6 +87,7 @@ export type SubmissionStructure = {
   multilingualTitle: { it: string; en: string };
   multilingualElevatorPitch: { it: string; en: string };
   multilingualAbstract: { it: string; en: string };
+  topic: { id: string } | null;
   duration: { id: string };
   audienceLevel: { id: string };
   languages: { code: string }[];
@@ -184,6 +187,7 @@ export const CfpForm = ({
         formState.values.abstract,
         formState.values.languages,
       ),
+      topic: formState.values.topic,
       languages: formState.values.languages,
       type: formState.values.type,
       length: formState.values.length,
@@ -247,6 +251,7 @@ export const CfpForm = ({
         "elevatorPitch",
         submission!.multilingualElevatorPitch,
       );
+      formState.setField("topic", submission!.topic?.id);
       formState.setField("length", submission!.duration.id);
       formState.setField("audienceLevel", submission!.audienceLevel.id);
       formState.setField(
