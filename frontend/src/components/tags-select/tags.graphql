@@ -1,9 +1,0 @@
-query Tags($conference: String!) {
-  conference(code: $conference) {
-    id
-    proposalTags {
-      name
-      id
-    }
-  }
-}

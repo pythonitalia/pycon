@@ -48,6 +48,7 @@ def _update_submission(
     new_speaker_availabilities=None,
     new_materials=None,
     new_do_not_record=None,
+    omit_tags=False,
 ):
     new_topic = new_topic or submission.topic
     new_audience = new_audience or submission.audience_level
@@ -158,7 +159,7 @@ def _update_submission(
                 "type": new_type.id,
                 "languages": new_languages,
                 "notes": "notes here",
-                "tags": [new_tag.id],
+                **({} if omit_tags else {"tags": [new_tag.id]}),
                 "duration": new_duration.id,
                 "speakerLevel": new_speaker_level,
                 "previousTalkVideo": new_previous_talk_video,
@@ -232,6 +233,35 @@ def test_update_submission(graphql_client, user):
     participant = Participant.objects.first()
     assert participant.facebook_url == "http://facebook.com/pythonpizza"
     assert participant.linkedin_url == "http://linkedin.com/company/pythonpizza"
+
+
+def test_update_submission_without_tags_keeps_existing_tags(graphql_client, user):
+    conference = ConferenceFactory(
+        topics=("life",),
+        languages=("en",),
+        durations=("10",),
+        active_cfp=True,
+        audience_levels=("adult",),
+        submission_types=("talk",),
+    )
+
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["en"],
+        tags=["python", "ml"],
+        conference=conference,
+    )
+
+    graphql_client.force_login(user)
+
+    response = _update_submission(graphql_client, submission=submission, omit_tags=True)
+
+    assert response["data"]["updateSubmission"]["__typename"] == "Submission"
+    assert {tag.name for tag in submission.tags.all()} == {"python", "ml"}
 
 
 def test_update_submission_with_materials(graphql_client, user):

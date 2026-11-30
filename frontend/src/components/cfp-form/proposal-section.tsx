@@ -15,7 +15,6 @@ import {
 import { FormattedMessage } from "react-intl";
 import { useTranslatedMessage } from "~/helpers/use-translated-message";
 import { MultiLingualInput } from "../multilingual-input";
-import { TagsSelect } from "../tags-select";
 
 export const ProposalSection = ({
   conferenceData,
@@ -197,22 +196,6 @@ export const ProposalSection = ({
                 </option>
               ))}
             </Select>
-          </InputWrapper>
-
-          <InputWrapper
-            required={true}
-            title={<FormattedMessage id="cfp.tagsLabel" />}
-            description={<FormattedMessage id="cfp.tagsDescription" />}
-          >
-            <TagsSelect
-              tags={formState.values.tags || []}
-              onChange={(tags: { value: string }[]) => {
-                formState.setField(
-                  "tags",
-                  tags.map((t) => t.value),
-                );
-              }}
-            />
           </InputWrapper>
 
           <InputWrapper

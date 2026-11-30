@@ -117,9 +117,7 @@ class BaseSubmissionInput:
     def validate(self, conference: Conference):
         errors = SendSubmissionErrors()
 
-        if not self.tags:
-            errors.add_error("tags", "You need to add at least one tag")
-        elif len(self.tags) > 3:
+        if self.tags and len(self.tags) > 3:
             errors.add_error("tags", "You can only add up to 3 tags")
 
         if not self.speaker_level:
@@ -255,7 +253,7 @@ class UpdateSubmissionInput(BaseSubmissionInput):
     speaker_availabilities: JSON
 
     topic: Optional[strawberry.ID] = strawberry.field(default=None)
-    tags: list[strawberry.ID] = strawberry.field(default_factory=list)
+    tags: Optional[list[strawberry.ID]] = strawberry.field(default=None)
     materials: list[SubmissionMaterialInput] = strawberry.field(default_factory=list)
     do_not_record: bool = strawberry.field(default=False)
 
@@ -347,7 +345,8 @@ class SubmissionsMutations:
         languages = Language.objects.filter(code__in=input.languages).all()
         instance.languages.set(languages)
 
-        instance.tags.set(input.tags)
+        if input.tags is not None:
+            instance.tags.set(input.tags)
 
         instance.save()
 

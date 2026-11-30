@@ -19,7 +19,6 @@ import {
   queryGetSubmission,
   queryIsCfpOpen,
   queryParticipantData,
-  queryTags,
   useGetSubmissionQuery,
   useUpdateSubmissionMutation,
 } from "~/types";
@@ -56,7 +55,6 @@ export const EditSubmissionPage = () => {
           elevatorPitch: input.elevatorPitch,
           notes: input.notes,
           audienceLevel: input.audienceLevel,
-          tags: input.tags,
           speakerLevel: input.speakerLevel,
           previousTalkVideo: input.previousTalkVideo,
           shortSocialSummary: input.shortSocialSummary,
@@ -145,9 +143,6 @@ export const getServerSideProps: GetServerSideProps = async ({
         conference: process.env.conferenceCode,
       }),
       queryCfpForm(client, {
-        conference: process.env.conferenceCode,
-      }),
-      queryTags(client, {
         conference: process.env.conferenceCode,
       }),
       queryGetSubmission(client, {

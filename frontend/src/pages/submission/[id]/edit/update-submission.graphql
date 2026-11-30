@@ -72,7 +72,6 @@ mutation UpdateSubmission($input: UpdateSubmissionInput!, $language: String!) {
         validationElevatorPitch: elevatorPitch
         validationNotes: notes
         validationAudienceLevel: audienceLevel
-        validationTags: tags
         validationPreviousTalkVideo: previousTalkVideo
         validationSpeakerLevel: speakerLevel
         validationShortSocialSummary: shortSocialSummary

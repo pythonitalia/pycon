@@ -44,10 +44,6 @@ query GetSubmission($id: ID!, $language: String!) {
       code
       name
     }
-    tags {
-      id
-      name
-    }
     materials {
       id
       name

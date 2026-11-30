@@ -64,7 +64,6 @@ export const CfpSendSubmission = () => {
           elevatorPitch: input.elevatorPitch,
           notes: input.notes,
           audienceLevel: input.audienceLevel,
-          tags: input.tags,
           speakerLevel: input.speakerLevel,
           previousTalkVideo: input.previousTalkVideo,
           shortSocialSummary: input.shortSocialSummary,

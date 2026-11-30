@@ -42,7 +42,6 @@ export type GetErrorsKey =
   | "validationElevatorPitch"
   | "validationNotes"
   | "validationAudienceLevel"
-  | "validationTags"
   | "validationSpeakerLevel"
   | "validationPreviousTalkVideo"
   | "validationShortSocialSummary"
@@ -67,7 +66,6 @@ export type CfpFormFields = ParticipantFormFields & {
   notes: string;
   topic: string;
   languages: string[];
-  tags: string[];
   speakerLevel: string;
   previousTalkVideo: string;
   shortSocialSummary: string;
@@ -94,7 +92,6 @@ export type SubmissionStructure = {
   notes: string;
   previousTalkVideo: string;
   speakerLevel: string;
-  tags: { id: string }[];
   shortSocialSummary: string;
   materials: {
     id: string;
@@ -197,7 +194,6 @@ export const CfpForm = ({
       ),
       notes: formState.values.notes,
       audienceLevel: formState.values.audienceLevel,
-      tags: formState.values.tags,
       speakerLevel: formState.values.speakerLevel,
       previousTalkVideo: formState.values.previousTalkVideo,
       shortSocialSummary: formState.values.shortSocialSummary,
@@ -260,10 +256,6 @@ export const CfpForm = ({
       );
       formState.setField("abstract", submission!.multilingualAbstract);
       formState.setField("notes", submission!.notes);
-      formState.setField(
-        "tags",
-        submission!.tags.map((t) => t.id),
-      );
       formState.setField("shortSocialSummary", submission!.shortSocialSummary);
       formState.setField("acceptedPrivacyPolicy", true);
       formState.setField(

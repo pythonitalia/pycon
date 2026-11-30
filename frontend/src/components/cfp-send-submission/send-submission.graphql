@@ -18,7 +18,6 @@ mutation SendSubmission($input: SendSubmissionInput!, $language: String!) {
         validationElevatorPitch: elevatorPitch
         validationNotes: notes
         validationAudienceLevel: audienceLevel
-        validationTags: tags
         validationPreviousTalkVideo: previousTalkVideo
         validationSpeakerLevel: speakerLevel
         validationShortSocialSummary: shortSocialSummary
