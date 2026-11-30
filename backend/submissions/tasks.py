@@ -27,6 +27,30 @@ def notify_new_cfp_submission(*, submission_id, conference_id, admin_url):
     speaker = User.objects.get(id=speaker_id)
     user_name = get_name(speaker)
 
+    fields = []
+    if submission.topic:
+        fields += [
+            {"type": "mrkdwn", "text": "*Topic*"},
+            {"type": "plain_text", "text": submission.topic.name},
+        ]
+    # Slack rejects the whole message if a plain_text field is empty.
+    if tags:
+        fields += [
+            {"type": "mrkdwn", "text": "*Tags*"},
+            {"type": "plain_text", "text": tags},
+        ]
+
+    section = {
+        "type": "section",
+        "text": {
+            "type": "mrkdwn",
+            "text": f"*<{admin_url}|{title.capitalize()}>*\n"
+            f"*Elevator Pitch*\n{elevator_pitch}",
+        },
+    }
+    if fields:
+        section["fields"] = fields
+
     slack.send_message(
         [
             {
@@ -37,24 +61,7 @@ def notify_new_cfp_submission(*, submission_id, conference_id, admin_url):
                 },
             }
         ],
-        [
-            {
-                "blocks": [
-                    {
-                        "type": "section",
-                        "text": {
-                            "type": "mrkdwn",
-                            "text": f"*<{admin_url}|{title.capitalize()}>*\n"
-                            f"*Elevator Pitch*\n{elevator_pitch}",
-                        },
-                        "fields": [
-                            {"type": "mrkdwn", "text": "*Tags*"},
-                            {"type": "plain_text", "text": str(tags)},
-                        ],
-                    }
-                ]
-            }
-        ],
+        [{"blocks": [section]}],
         oauth_token=conference.get_slack_oauth_token(),
         channel_id=conference.slack_new_proposal_channel_id,
     )
