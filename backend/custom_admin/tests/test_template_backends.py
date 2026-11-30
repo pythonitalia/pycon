@@ -1,5 +1,6 @@
 import pytest
 from unittest.mock import Mock, mock_open, patch
+from django.urls import reverse
 from custom_admin.template_backends import (
     AstroContentLoader,
     CustomAdminDjangoTemplate,
@@ -76,3 +77,19 @@ def test_astro_content_loader_ignores_non_admin_base_templates(settings, templat
     loader = AstroContentLoader(engine=Mock())
     with pytest.raises(StopIteration):
         next(loader.get_template_sources(template_name))
+
+
+def test_admin_changelist_shows_object_tools(
+    client, admin_superuser, requests_mock, settings
+):
+    settings.DEBUG = True
+    requests_mock.get(
+        "http://127.0.0.1:8000/astro/admin-base.html",
+        text="{% extends 'admin/pycon_base.html' %}",
+    )
+    client.force_login(admin_superuser)
+
+    response = client.get(reverse("admin:conferences_topic_changelist"))
+
+    assert response.status_code == 200
+    assert '<ul class="object-tools">' in response.content.decode()
