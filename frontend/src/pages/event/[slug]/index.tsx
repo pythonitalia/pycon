@@ -41,6 +41,7 @@ export const TalkPage = () => {
         tags={talk.submission?.tags.map((tag) => tag.name)}
         language={talk.language.code}
         audienceLevel={talk.submission?.audienceLevel.name}
+        topic={talk.submission?.topic?.name}
         startTime={talk.start}
         endTime={talk.end}
         speakers={talk.speakers}
