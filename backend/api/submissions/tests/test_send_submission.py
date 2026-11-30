@@ -978,7 +978,8 @@ def test_same_user_can_submit_talks_to_different_conferences(graphql_client, use
     )
 
 
-def test_create_submission_tags(graphql_client, user):
+@mark.parametrize("tag_names", [["python", "GraphQL"], []])
+def test_create_submission_tags(graphql_client, user, tag_names):
     graphql_client.force_login(user)
 
     conference = ConferenceFactory(
@@ -995,17 +996,15 @@ def test_create_submission_tags(graphql_client, user):
         identifier=EmailTemplateIdentifier.proposal_received_confirmation,
     )
 
-    python, _ = SubmissionTag.objects.get_or_create(name="python")
-    graphql, _ = SubmissionTag.objects.get_or_create(name="GraphQL")
+    tags = [SubmissionTag.objects.get_or_create(name=name)[0] for name in tag_names]
 
     resp, variables = _submit_talk(
-        graphql_client, conference, tags=[python.id, graphql.id]
+        graphql_client, conference, tags=[tag.id for tag in tags]
     )
 
     assert resp["data"]["sendSubmission"]["__typename"] == "Submission"
     assert resp["data"]["sendSubmission"]["tags"] == [
-        {"name": "python"},
-        {"name": "GraphQL"},
+        {"name": name} for name in tag_names
     ]
 
 
@@ -1080,7 +1079,7 @@ def test_submit_talk_with_too_long_title_fails(graphql_client, user):
     )
 
 
-def test_submit_talk_with_no_languages_and_no_tags_is_not_allowed(graphql_client, user):
+def test_submit_talk_with_no_languages_is_not_allowed(graphql_client, user):
     graphql_client.force_login(user)
 
     conference = ConferenceFactory(
@@ -1092,18 +1091,13 @@ def test_submit_talk_with_no_languages_and_no_tags_is_not_allowed(graphql_client
         audience_levels=("Beginner",),
     )
 
-    resp, _ = _submit_talk(graphql_client, conference, languages=[], tags=[])
+    resp, _ = _submit_talk(graphql_client, conference, languages=[])
 
     assert resp["data"]["sendSubmission"]["__typename"] == "SendSubmissionErrors"
 
     assert (
         "You need to add at least one language"
         in resp["data"]["sendSubmission"]["errors"]["validationLanguages"]
-    )
-
-    assert (
-        "You need to add at least one tag"
-        in resp["data"]["sendSubmission"]["errors"]["validationTags"]
     )
 
 
@@ -1211,30 +1205,6 @@ def test_submit_talk_only_allows_5_tags(graphql_client, user):
 
     assert (
         "You can only add up to 3 tags"
-        in resp["data"]["sendSubmission"]["errors"]["validationTags"]
-    )
-
-
-def test_submit_talk_with_no_tags_fails(graphql_client, user):
-    graphql_client.force_login(user)
-
-    conference = ConferenceFactory(
-        topics=("my-topic",),
-        languages=("en", "it"),
-        submission_types=("talk",),
-        active_cfp=True,
-        durations=("50",),
-        audience_levels=("Beginner",),
-    )
-
-    resp, _ = _submit_talk(
-        graphql_client, conference, shortSocialSummary="summary", tags=[]
-    )
-
-    assert resp["data"]["sendSubmission"]["__typename"] == "SendSubmissionErrors"
-
-    assert (
-        "You need to add at least one tag"
         in resp["data"]["sendSubmission"]["errors"]["validationTags"]
     )
 

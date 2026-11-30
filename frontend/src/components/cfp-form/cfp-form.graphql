@@ -19,6 +19,11 @@ query CfpForm($conference: String!) {
       name
     }
 
+    topics {
+      id
+      name
+    }
+
     submissionTypes {
       id
       name

@@ -15,7 +15,6 @@ import {
 import { FormattedMessage } from "react-intl";
 import { useTranslatedMessage } from "~/helpers/use-translated-message";
 import { MultiLingualInput } from "../multilingual-input";
-import { TagsSelect } from "../tags-select";
 
 export const ProposalSection = ({
   conferenceData,
@@ -147,6 +146,33 @@ export const ProposalSection = ({
             </Select>
           </InputWrapper>
 
+          {conferenceData!.conference.topics.length > 0 && (
+            <InputWrapper
+              required={true}
+              title={<FormattedMessage id="cfp.trackLabel" />}
+              description={<FormattedMessage id="cfp.topicDescription" />}
+            >
+              <Select
+                {...select("topic")}
+                required={true}
+                errors={getErrors("validationTopic")}
+              >
+                <FormattedMessage id="cfp.selectTrack">
+                  {(txt) => (
+                    <option value="" disabled={true}>
+                      {txt}
+                    </option>
+                  )}
+                </FormattedMessage>
+                {conferenceData!.conference.topics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>
+                    {topic.name}
+                  </option>
+                ))}
+              </Select>
+            </InputWrapper>
+          )}
+
           <InputWrapper
             required={true}
             title={<FormattedMessage id="cfp.audienceLevelLabel" />}
@@ -170,22 +196,6 @@ export const ProposalSection = ({
                 </option>
               ))}
             </Select>
-          </InputWrapper>
-
-          <InputWrapper
-            required={true}
-            title={<FormattedMessage id="cfp.tagsLabel" />}
-            description={<FormattedMessage id="cfp.tagsDescription" />}
-          >
-            <TagsSelect
-              tags={formState.values.tags || []}
-              onChange={(tags: { value: string }[]) => {
-                formState.setField(
-                  "tags",
-                  tags.map((t) => t.value),
-                );
-              }}
-            />
           </InputWrapper>
 
           <InputWrapper

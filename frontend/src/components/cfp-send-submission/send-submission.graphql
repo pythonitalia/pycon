@@ -11,13 +11,13 @@ mutation SendSubmission($input: SendSubmissionInput!, $language: String!) {
       errors {
         validationTitle: title
         validationAbstract: abstract
+        validationTopic: topic
         validationLanguages: languages
         validationType: type
         validationDuration: duration
         validationElevatorPitch: elevatorPitch
         validationNotes: notes
         validationAudienceLevel: audienceLevel
-        validationTags: tags
         validationPreviousTalkVideo: previousTalkVideo
         validationSpeakerLevel: speakerLevel
         validationShortSocialSummary: shortSocialSummary
