@@ -74,6 +74,7 @@ export const SubmissionPage = () => {
             : submission.languages[0].code
         }
         audienceLevel={submission?.audienceLevel.name}
+        topic={submission.topic?.name}
         startTime={null}
         endTime={null}
         speakers={submission?.speaker ? [submission.speaker] : null}

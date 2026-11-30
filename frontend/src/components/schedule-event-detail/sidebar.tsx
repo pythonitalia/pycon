@@ -26,6 +26,7 @@ type Props = {
   slug: string;
   language: string;
   audienceLevel?: string;
+  topic?: string;
   bookable: boolean;
   spacesLeft?: number;
   children?: React.ReactNode;
@@ -39,6 +40,7 @@ export const Sidebar = ({
   bookable,
   language,
   audienceLevel,
+  topic,
   children,
   rooms,
 }: Props) => {
@@ -104,6 +106,11 @@ export const Sidebar = ({
         {audienceLevel && (
           <EventInfo label={<FormattedMessage id="talk.audienceLevel" />}>
             {audienceLevel}
+          </EventInfo>
+        )}
+        {topic && (
+          <EventInfo label={<FormattedMessage id="talk.topic" />}>
+            {topic}
           </EventInfo>
         )}
         {bookable && (

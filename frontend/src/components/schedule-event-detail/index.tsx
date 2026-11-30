@@ -42,6 +42,7 @@ type Props = {
   tags?: string[];
   language: string;
   audienceLevel?: string;
+  topic?: string;
   startTime?: string;
   endTime?: string;
   bookable?: boolean;
@@ -74,6 +75,7 @@ export const ScheduleEventDetail = ({
   tags,
   language,
   audienceLevel,
+  topic,
   startTime,
   endTime,
   bookable = false,
@@ -148,6 +150,7 @@ export const ScheduleEventDetail = ({
               spacesLeft={spacesLeft}
               language={language}
               audienceLevel={audienceLevel}
+              topic={topic}
               rooms={rooms}
             >
               {sidebarExtras}
@@ -192,7 +195,7 @@ export const ScheduleEventDetail = ({
                 <Spacer size="large" />
               </>
             )}
-            {tags && (
+            {(tags ?? []).length > 0 && (
               <>
                 <TableItemHeader>
                   <FormattedMessage id="scheduleEventDetail.tags" />

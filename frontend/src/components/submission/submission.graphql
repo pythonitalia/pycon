@@ -19,6 +19,10 @@ query Submission($id: ID!, $language: String!) {
       id
       name
     }
+    topic {
+      id
+      name
+    }
     languages {
       id
       name
