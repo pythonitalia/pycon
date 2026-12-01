@@ -432,7 +432,7 @@ export const GrantForm = ({
                 <FormattedMessage id="grants.form.fields.grantType.description" />
               }
             >
-              <HorizontalStack gap="small">
+              <HorizontalStack wrap="wrapMobileOnly" gap="small">
                 {GRANT_TYPE_OPTIONS.map(({ value, disabled, messageId }) => (
                   <label key={value}>
                     <HorizontalStack gap="small" alignItems="center">
