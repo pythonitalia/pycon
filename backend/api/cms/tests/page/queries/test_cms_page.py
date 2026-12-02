@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from conferences.tests.factories import ConferenceFactory
 import pytest
@@ -66,6 +67,62 @@ def test_page(graphql_client, locale):
                     "city": None,
                 },
             ],
+        }
+    }
+
+
+def test_home_intro_section_subtitle(graphql_client, locale):
+    parent = GenericPageFactory()
+    page = GenericPageFactory(
+        slug="home",
+        locale=locale("en"),
+        parent=parent,
+        body=json.dumps(
+            [
+                {
+                    "type": "home_intro_section",
+                    "id": "with-subtitle",
+                    "value": {
+                        "pretitle": "Pretitle",
+                        "title": "Title",
+                        "subtitle": "Subtitle",
+                    },
+                },
+                {
+                    "type": "home_intro_section",
+                    "id": "saved-before-subtitle-existed",
+                    "value": {"pretitle": "Pretitle", "title": "Title"},
+                },
+            ]
+        ),
+    )
+    page.save_revision().publish()
+    SiteFactory(hostname="pycon", port=80, root_page=parent)
+    query = """
+    query Page ($hostname: String!, $language: String!, $slug: String!) {
+        cmsPage(hostname: $hostname, language: $language, slug: $slug){
+            ...on GenericPage {
+                body {
+                    ...on HomeIntroSection {
+                        title
+                        subtitle
+                    }
+                }
+            }
+        }
+    }
+    """
+
+    response = graphql_client.query(
+        query, variables={"hostname": "pycon", "slug": "home", "language": "en"}
+    )
+
+    assert response["data"] == {
+        "cmsPage": {
+            "body": [
+                {"title": "Title", "subtitle": "Subtitle"},
+                {"title": "Title", "subtitle": ""},
+            ]
         }
     }
 
