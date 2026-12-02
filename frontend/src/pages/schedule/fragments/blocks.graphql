@@ -65,6 +65,7 @@ fragment Blocks on Block {
     id
     pretitle
     title
+    subtitle
   }
 
   ... on KeynotersSection {

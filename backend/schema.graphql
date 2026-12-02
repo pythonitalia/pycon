@@ -537,6 +537,7 @@ type HomeIntroSection {
   id: ID!
   pretitle: String!
   title: String!
+  subtitle: String!
 }
 
 type HomepageHero {

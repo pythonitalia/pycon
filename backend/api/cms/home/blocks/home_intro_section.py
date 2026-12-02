@@ -9,6 +9,7 @@ class HomeIntroSection:
     id: strawberry.ID
     pretitle: str
     title: str
+    subtitle: str
 
     @classmethod
     def from_block(cls, block) -> Self:
@@ -16,4 +17,5 @@ class HomeIntroSection:
             id=block.id,
             pretitle=block.value["pretitle"],
             title=block.value["title"],
+            subtitle=block.value["subtitle"],
         )
