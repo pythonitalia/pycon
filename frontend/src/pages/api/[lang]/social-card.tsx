@@ -1,16 +1,13 @@
-import { ImageResponse } from "@vercel/og";
+import { promises as fs } from "fs";
+import path from "path";
 
-import type { NextRequest } from "next/server";
+import type { NextApiRequest, NextApiResponse } from "next";
 
 import { createClient } from "~/apollo/create-client";
 import { Logo } from "~/components/logo";
+import { sendSocialCard } from "~/helpers/social-card";
 import type { Language } from "~/locale/languages";
 import { querySocialCard } from "~/types";
-
-export const config = {
-  runtime: "edge",
-  unstable_allowDynamic: ["/node_modules/.pnpm/**"],
-};
 
 const getDays = ({ start, end }: { start: string; end: string }) => {
   // assuming the same month
@@ -36,37 +33,21 @@ const getYear = ({ end }: { end: string }) => {
   return endDate.getFullYear();
 };
 
-const handler = async (req: NextRequest) => {
-  const regularFont = fetch(
-    new URL(
-      "./social-card-font/GeneralSans-Regular.otf",
-      req.url.substring(0, req.url.lastIndexOf("/api")),
-    ),
-  ).then((res) => res.arrayBuffer());
-  const semiBoldFont = fetch(
-    new URL(
-      "./social-card-font/GeneralSans-Semibold.otf",
-      req.url.substring(0, req.url.lastIndexOf("/api")),
-    ),
-  ).then((res) => res.arrayBuffer());
-  const mainIllustration = fetch(
-    new URL(
-      "./images/main-illustration.png",
-      req.url.substring(0, req.url.lastIndexOf("/api")),
-    ),
-  ).then((res) => res.arrayBuffer());
-
-  const [regularFontData, semiBoldFontData, mainIllustrationData] =
-    await Promise.all([regularFont, semiBoldFont, mainIllustration]);
+const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   const client = createClient();
-  const { data } = await querySocialCard(client, {
-    code: process.env.conferenceCode,
-  });
-  const { searchParams } = new URL(req.url);
+  const [mainIllustration, { data }] = await Promise.all([
+    fs.readFile(
+      path.join(process.cwd(), "public/images/main-illustration.png"),
+    ),
+    querySocialCard(client, {
+      code: process.env.conferenceCode,
+    }),
+  ]);
 
-  const language = searchParams.get("lang") as Language;
+  const language = req.query.lang as Language;
 
-  return new ImageResponse(
+  await sendSocialCard(
+    res,
     <div
       style={{
         background: "#000000",
@@ -79,7 +60,7 @@ const handler = async (req: NextRequest) => {
       <img
         width={600}
         height={"100%"}
-        src={mainIllustrationData as unknown as string}
+        src={`data:image/png;base64,${mainIllustration.toString("base64")}`}
         alt=""
       />
       <div
@@ -155,24 +136,6 @@ const handler = async (req: NextRequest) => {
         </div>
       </div>
     </div>,
-    {
-      width: 1200,
-      height: 630,
-      fonts: [
-        {
-          name: "GeneralSans",
-          data: regularFontData,
-          style: "normal",
-          weight: 500,
-        },
-        {
-          name: "GeneralSans",
-          data: semiBoldFontData,
-          style: "normal",
-          weight: 600,
-        },
-      ],
-    },
   );
 };
 
