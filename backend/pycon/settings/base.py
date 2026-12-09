@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     "submissions.apps.SubmissionsConfig",
     "voting.apps.VotingConfig",
     "sponsors.apps.SponsorsConfig",
+    "media_partners.apps.MediaPartnersConfig",
     "cms.apps.CMSConfig",
     "events.apps.EventsConfig",
     "grants.apps.GrantsConfig",
