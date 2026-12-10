@@ -170,6 +170,12 @@ def copy_deadlines(source: Conference, conference: Conference) -> int:
     copied = 0
 
     for deadline in source.deadlines.all():
+        end_shift = (
+            # Whole days keep an AoE deadline at the end of its day.
+            timedelta(days=round(shift / timedelta(days=1)))
+            if deadline.ends_anywhere_on_earth
+            else shift
+        )
         _, created = Deadline.objects.get_or_create(
             conference=conference,
             type=deadline.type,
@@ -177,7 +183,8 @@ def copy_deadlines(source: Conference, conference: Conference) -> int:
                 "name": deadline.name,
                 "description": deadline.description,
                 "start": deadline.start + shift,
-                "end": deadline.end + shift,
+                "end": deadline.end + end_shift,
+                "ends_anywhere_on_earth": deadline.ends_anywhere_on_earth,
             },
         )
         copied += int(created)
