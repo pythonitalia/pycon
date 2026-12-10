@@ -5,6 +5,7 @@ query IsCfpOpen($conference: String!) {
     cfpDeadline: deadline(type: "cfp") {
       id
       end
+      endsAnywhereOnEarth
     }
   }
 }

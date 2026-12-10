@@ -65,7 +65,7 @@ export const CFPPage = () => {
       </FormattedMessage>
 
       <Section>
-        <Introduction deadline={data.conference.cfpDeadline?.end} />
+        <Introduction deadline={data.conference.cfpDeadline} />
         <CfpSectionOrClosedMessage
           open={
             (router.query?.force ?? "") === "yes" ||
