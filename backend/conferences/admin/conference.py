@@ -9,6 +9,7 @@ from django.forms import BaseInlineFormSet
 from django.forms.models import ModelForm
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from ordered_model.admin import (
@@ -35,6 +36,10 @@ from conferences.models import (
     Topic,
 )
 from conferences.admin.views import grants_summary
+from conferences.models.deadline import (
+    ANYWHERE_ON_EARTH,
+    end_of_day_anywhere_on_earth,
+)
 from custom_admin.admin import HTTPS_URL_FORMFIELD_OVERRIDES
 from .actions import (
     clone_conference,
@@ -75,13 +80,38 @@ def validate_deadlines_form(forms):
 class DeadlineForm(ModelForm):
     class Meta:
         model = Deadline
-        fields = ["start", "end", "name", "description", "type", "conference"]
+        fields = [
+            "start",
+            "end",
+            "ends_anywhere_on_earth",
+            "name",
+            "description",
+            "type",
+            "conference",
+        ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # TimeFramedModel leaves both dates optional; a deadline needs them.
         self.fields["start"].required = True
         self.fields["end"].required = True
+
+        if self.instance.ends_anywhere_on_earth and self.instance.end:
+            # Shown in AoE time, so saving the form again keeps the same day.
+            self.initial["end"] = self.instance.end.astimezone(
+                ANYWHERE_ON_EARTH
+            ).replace(tzinfo=None)
+
+    def clean(self) -> dict[str, object]:
+        cleaned_data = super().clean()
+        end = cleaned_data.get("end")
+
+        if end and cleaned_data.get("ends_anywhere_on_earth"):
+            cleaned_data["end"] = end_of_day_anywhere_on_earth(
+                timezone.localtime(end).date()
+            )
+
+        return cleaned_data
 
 
 class DeadlineFormSet(BaseInlineFormSet):
@@ -555,9 +585,10 @@ class AudienceLevelAdmin(admin.ModelAdmin):
 
 @admin.register(Deadline)
 class DeadlineAdmin(admin.ModelAdmin):
+    form = DeadlineForm
     fieldsets = (
         ("Info", {"fields": ("name", "description", "type", "conference")}),
-        ("Dates", {"fields": ("start", "end")}),
+        ("Dates", {"fields": ("start", "end", "ends_anywhere_on_earth")}),
     )
 
 
