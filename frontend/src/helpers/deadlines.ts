@@ -41,3 +41,22 @@ export const formatDeadlineDateTime = (
 
   return formatter.format(d);
 };
+
+export type DeadlineEnd = {
+  end: string;
+  endsAnywhereOnEarth: boolean;
+};
+
+// IANA zone names invert the sign: Etc/GMT+12 is UTC-12.
+const ANYWHERE_ON_EARTH = "Etc/GMT+12";
+
+export const formatAnywhereOnEarthDate = (
+  datetime: string,
+  language: Language,
+): string =>
+  new Intl.DateTimeFormat(language, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: ANYWHERE_ON_EARTH,
+  }).format(new Date(datetime));
