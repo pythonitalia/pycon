@@ -4,6 +4,7 @@ from wagtail_headless_preview.models import PagePreview
 
 from api.cms.news.types import NewsArticle
 from api.cms.page.types import GenericPage
+from api.cms.page.deadline_placeholders import DeadlinePlaceholders
 from cms.components.news import models as news_models
 from cms.components.page import models as page_models
 
@@ -42,6 +43,10 @@ def page_preview(
 
     match page:
         case page_models.GenericPage():
-            return GenericPagePreview(generic_page=GenericPage.from_model(page))
+            return GenericPagePreview(
+                generic_page=GenericPage.from_model(
+                    page, placeholders=DeadlinePlaceholders.for_page(page)
+                )
+            )
         case news_models.NewsArticle():
             return NewsArticlePreview(news_article=page)

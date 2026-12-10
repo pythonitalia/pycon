@@ -1,9 +1,13 @@
+import datetime
 import json
+import zoneinfo
+from collections.abc import Callable
 from decimal import Decimal
-from conferences.tests.factories import ConferenceFactory
+from api.tests.fixtures import NewGraphQLClient
+from conferences.tests.factories import ConferenceFactory, DeadlineFactory
 import pytest
 from api.cms.tests.factories import GenericPageFactory, SiteFactory
-from wagtail.models import PageViewRestriction
+from wagtail.models import Locale, PageViewRestriction
 
 pytestmark = pytest.mark.django_db
 
@@ -124,6 +128,186 @@ def test_home_intro_section_subtitle(graphql_client, locale):
                 {"title": "Title", "subtitle": ""},
             ]
         }
+    }
+
+
+AOE_LINK = (
+    '<a href="https://www.timeanddate.com/time/zones/aoe" '
+    'target="_blank" rel="noopener noreferrer">AoE</a>'
+)
+
+DEADLINE_PLACEHOLDERS_QUERY = """
+query Page ($hostname: String!, $language: String!, $slug: String!) {
+    cmsPage(hostname: $hostname, language: $language, slug: $slug){
+        ...on GenericPage {
+            title
+            body {
+                ...on TextSection {
+                    title
+                    body
+                    accordions {
+                        title
+                        body
+                    }
+                }
+            }
+        }
+    }
+}
+"""
+
+
+def _create_page_with_deadline_placeholders(
+    locale: Callable[[str], Locale], *, hostname: str
+) -> None:
+    parent = GenericPageFactory()
+    page = GenericPageFactory(
+        slug="cfp",
+        title="Call for proposals until {{deadline:cfp}}",
+        locale=locale("en"),
+        parent=parent,
+        body=json.dumps(
+            [
+                {
+                    "type": "text_section",
+                    "id": "deadlines",
+                    "value": {
+                        "title": "Submit by {{deadline:cfp}}",
+                        "body": "<p>Voting opens {{ deadline:voting:start }}, "
+                        "grants close {{deadline:grants}}, "
+                        "refunds close {{deadline:refund}}</p>",
+                        "accordions": [
+                            {
+                                "title": "Closes {{deadline:CFP:end}}",
+                                "body": "<p>Closes {{deadline:cfp}}, {{deadline:custom}}</p>",
+                                "is_open": False,
+                            }
+                        ],
+                    },
+                },
+            ]
+        ),
+    )
+    page.save_revision().publish()
+    page.copy_for_translation(locale=locale("it")).save_revision().publish()
+    SiteFactory(hostname=hostname, port=80, root_page=parent)
+
+
+@pytest.mark.parametrize(
+    "language,expected",
+    [
+        (
+            "en",
+            {
+                "title": "Call for proposals until January 15, 2027 (Anywhere on Earth)",
+                "body": [
+                    {
+                        "title": "Submit by January 15, 2027 (Anywhere on Earth)",
+                        "body": "<p>Voting opens February 2, 2027, "
+                        "grants close {{deadline:grants}}, "
+                        "refunds close {{deadline:refund}}</p>",
+                        "accordions": [
+                            {
+                                "title": "Closes January 15, 2027 (Anywhere on Earth)",
+                                "body": "<p>Closes January 15, 2027 "
+                                f"{AOE_LINK}, {{{{deadline:custom}}}}</p>",
+                            }
+                        ],
+                    }
+                ],
+            },
+        ),
+        (
+            "it",
+            {
+                "title": "Call for proposals until 15 gennaio 2027 (Anywhere on Earth)",
+                "body": [
+                    {
+                        "title": "Submit by 15 gennaio 2027 (Anywhere on Earth)",
+                        "body": "<p>Voting opens 2 febbraio 2027, "
+                        "grants close {{deadline:grants}}, "
+                        "refunds close {{deadline:refund}}</p>",
+                        "accordions": [
+                            {
+                                "title": "Closes 15 gennaio 2027 (Anywhere on Earth)",
+                                "body": "<p>Closes 15 gennaio 2027 "
+                                f"{AOE_LINK}, {{{{deadline:custom}}}}</p>",
+                            }
+                        ],
+                    }
+                ],
+            },
+        ),
+    ],
+)
+def test_deadline_placeholders_show_the_deadline_dates(
+    graphql_client: NewGraphQLClient,
+    locale: Callable[[str], Locale],
+    language: str,
+    expected: dict[str, object],
+) -> None:
+    conference = ConferenceFactory(
+        hostname="pycon", timezone=zoneinfo.ZoneInfo("Europe/Rome")
+    )
+    DeadlineFactory(
+        conference=conference,
+        type="cfp",
+        start=datetime.datetime(2025, 12, 1, 12, tzinfo=datetime.UTC),
+        end=datetime.datetime(2026, 1, 15, 12, tzinfo=datetime.UTC),
+    )
+    DeadlineFactory(
+        conference=conference,
+        type="cfp",
+        start=datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.UTC),
+        end=datetime.datetime(2027, 1, 16, 11, 59, 59, tzinfo=datetime.UTC),
+        ends_anywhere_on_earth=True,
+    )
+    DeadlineFactory(
+        conference=conference,
+        type="voting",
+        start=datetime.datetime(2027, 2, 1, 23, 30, tzinfo=datetime.UTC),
+        end=datetime.datetime(2027, 2, 15, 12, tzinfo=datetime.UTC),
+    )
+    DeadlineFactory(conference=conference, type="refund", end=None)
+    DeadlineFactory(conference=conference, type="custom")
+    DeadlineFactory(conference=ConferenceFactory(), type="grants")
+    _create_page_with_deadline_placeholders(locale, hostname="pycon")
+
+    response = graphql_client.query(
+        DEADLINE_PLACEHOLDERS_QUERY,
+        variables={"hostname": "pycon", "slug": "cfp", "language": language},
+    )
+
+    assert response["data"]["cmsPage"] == expected
+
+
+def test_deadline_placeholders_stay_as_written_without_a_conference_for_the_site(
+    graphql_client: NewGraphQLClient, locale: Callable[[str], Locale]
+) -> None:
+    DeadlineFactory(conference=ConferenceFactory(hostname="other"), type="cfp")
+    _create_page_with_deadline_placeholders(locale, hostname="pycon")
+
+    response = graphql_client.query(
+        DEADLINE_PLACEHOLDERS_QUERY,
+        variables={"hostname": "pycon", "slug": "cfp", "language": "en"},
+    )
+
+    assert response["data"]["cmsPage"] == {
+        "title": "Call for proposals until {{deadline:cfp}}",
+        "body": [
+            {
+                "title": "Submit by {{deadline:cfp}}",
+                "body": "<p>Voting opens {{ deadline:voting:start }}, "
+                "grants close {{deadline:grants}}, "
+                "refunds close {{deadline:refund}}</p>",
+                "accordions": [
+                    {
+                        "title": "Closes {{deadline:CFP:end}}",
+                        "body": "<p>Closes {{deadline:cfp}}, {{deadline:custom}}</p>",
+                    }
+                ],
+            }
+        ],
     }
 
 

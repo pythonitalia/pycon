@@ -1,3 +1,6 @@
+import datetime
+
+from conferences.tests.factories import ConferenceFactory, DeadlineFactory
 from cms.components.news.models import NewsArticle
 from cms.components.news.tests.factories import NewsArticleFactory
 from cms.components.page.models import GenericPage
@@ -17,9 +20,14 @@ def test_page_preview_for_pages(graphql_client, locale):
         slug="bubble-tea",
         locale=locale("en"),
         parent=parent,
-        body__0__text_section__title__value="I've Got a Lovely Bunch of Coconuts",
+        body__0__text_section__title__value="Until {{deadline:cfp}}",
     )
     SiteFactory(hostname="pycon", port=80, root_page=parent)
+    DeadlineFactory(
+        conference=ConferenceFactory(hostname="pycon"),
+        type="cfp",
+        end=datetime.datetime(2027, 1, 15, 12, tzinfo=datetime.UTC),
+    )
     page_preview = page_1.create_page_preview()
 
     query = """
@@ -29,6 +37,11 @@ def test_page_preview_for_pages(graphql_client, locale):
             ... on GenericPagePreview {
                 genericPage {
                     title
+                    body {
+                        ...on TextSection {
+                            title
+                        }
+                    }
                 }
             }
         }
@@ -47,6 +60,7 @@ def test_page_preview_for_pages(graphql_client, locale):
             "__typename": "GenericPagePreview",
             "genericPage": {
                 "title": "Bubble Tea",
+                "body": [{"title": "Until January 15, 2027"}],
             },
         }
     }

@@ -70,3 +70,9 @@ class Deadline(TimeFramedModel):
             return DeadlineStatus.IN_THE_FUTURE
 
         return DeadlineStatus.IN_THE_PAST
+
+
+# Custom deadlines can repeat; a conference has one deadline of every other type.
+SINGLE_DEADLINE_TYPES = [
+    type_ for type_, _ in Deadline.TYPES if type_ != Deadline.TYPES.custom
+]
