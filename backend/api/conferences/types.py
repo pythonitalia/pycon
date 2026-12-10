@@ -69,6 +69,9 @@ class Deadline:
     )
     start: datetime = strawberry_django.field(only=["start"])
     end: datetime = strawberry_django.field(only=["end"])
+    ends_anywhere_on_earth: bool = strawberry_django.field(
+        only=["ends_anywhere_on_earth"]
+    )
     status: DeadlineStatus = strawberry_django.field(only=["start", "end"])
 
 

@@ -341,6 +341,7 @@ type Deadline {
   description(language: String = null): String!
   start: DateTime!
   end: DateTime!
+  endsAnywhereOnEarth: Boolean!
   status: DeadlineStatus!
 }
 
