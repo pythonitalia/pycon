@@ -2,6 +2,8 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from imagekit.models import ImageSpecField
+from imagekit.processors import ResizeToFit
 from model_utils import FieldTracker
 from model_utils.models import TimeStampedModel
 
@@ -11,6 +13,17 @@ from media_partners.querysets import MediaPartnershipQuerySet
 
 class InvalidStatusTransition(Exception):
     pass
+
+
+def _logo_optimized():
+    # Same spec as Sponsor.image_optimized: logos copied from sponsors reuse the
+    # resized files the sponsors already generated.
+    return ImageSpecField(
+        source="logo",
+        processors=[ResizeToFit(800, 400)],
+        format="PNG",
+        options={"quality": 60},
+    )
 
 
 class Community(TimeStampedModel):
@@ -28,6 +41,7 @@ class Community(TimeStampedModel):
     logo = models.ImageField(
         _("logo"), null=True, blank=True, upload_to="media-partners"
     )
+    logo_optimized = _logo_optimized()
     language = models.ForeignKey(
         "languages.Language",
         on_delete=models.PROTECT,
@@ -165,6 +179,7 @@ class MediaPartnership(TimeStampedModel):
         upload_to="media-partners",
         help_text=_("Leave empty to use the community logo."),
     )
+    logo_optimized = _logo_optimized()
     website = models.URLField(
         _("website"),
         blank=True,
@@ -195,6 +210,14 @@ class MediaPartnership(TimeStampedModel):
     @property
     def display_logo(self):
         return self.logo or self.community.logo
+
+    @property
+    def display_logo_optimized(self):
+        if self.logo:
+            return self.logo_optimized
+        if self.community.logo:
+            return self.community.logo_optimized
+        return None
 
     @property
     def display_website(self) -> str:
