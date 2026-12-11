@@ -1,14 +1,15 @@
 import { Heading, Link, Spacer, Text } from "@python-italia/pycon-styleguide";
 import { FormattedMessage } from "react-intl";
 
-import { formatDeadlineDateTime } from "~/helpers/deadlines";
+import { DeadlineEnd } from "~/components/deadline-end";
+import type { DeadlineEnd as DeadlineEndData } from "~/helpers/deadlines";
 import { useCurrentLanguage } from "~/locale/context";
 
 import { Fragment } from "react";
 import { useIsClient } from "~/helpers/use-is-client";
 import { createHref } from "../link";
 
-export const Introduction = ({ deadline }: { deadline?: string }) => {
+export const Introduction = ({ deadline }: { deadline?: DeadlineEndData }) => {
   const isClient = useIsClient();
   const language = useCurrentLanguage();
 
@@ -27,7 +28,7 @@ export const Introduction = ({ deadline }: { deadline?: string }) => {
             values={{
               deadline: (
                 <Text size={2} as="span" weight="strong">
-                  {formatDeadlineDateTime(deadline, language)}
+                  <DeadlineEnd deadline={deadline} withTime />
                 </Text>
               ),
             }}

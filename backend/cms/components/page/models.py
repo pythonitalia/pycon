@@ -23,6 +23,7 @@ from cms.components.page.blocks.slider_cards_section import SliderCardsSection
 from cms.components.page.blocks.checkout_section import CheckoutSection
 from cms.components.base.blocks.map import Map
 from wagtail import blocks
+from conferences.models.deadline import SINGLE_DEADLINE_TYPES
 
 
 class BodyBlock(blocks.StreamBlock):
@@ -52,5 +53,13 @@ class GenericPage(CustomHeadlessMixin, Page):
     )
 
     content_panels = Page.content_panels + [
-        FieldPanel("body"),
+        FieldPanel(
+            "body",
+            help_text=(
+                "Write {{deadline:TYPE}} in the page title or in any text of the "
+                "body to show the date a conference deadline ends, or "
+                "{{deadline:TYPE:start}} for the date it starts. Available types: "
+                + ", ".join(SINGLE_DEADLINE_TYPES)
+            ),
+        ),
     ]
