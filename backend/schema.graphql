@@ -215,6 +215,7 @@ type Conference {
   events: [Event!]!
   faqs: [FAQ!]!
   sponsorsByLevel: [SponsorsByLevel!]!
+  mediaPartners: [MediaPartner!]!
   copy(key: String!, language: String = null): String
   menu(identifier: String!): Menu
   keynotes: [Keynote!]!
@@ -712,6 +713,13 @@ type Map {
   longitude: Decimal!
   link: String
   image(width: Int = 1280, height: Int = 400, zoom: Int = 15): String!
+}
+
+type MediaPartner {
+  id: ID!
+  name: String!
+  link: String!
+  image: String!
 }
 
 type Menu {

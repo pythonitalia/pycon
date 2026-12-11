@@ -12,6 +12,7 @@ from api.events.types import Event
 from api.generic_forms.types import Form as GenericForm
 from api.generic_forms.types import FormPurpose
 from api.languages.types import Language
+from api.media_partners.types import MediaPartner
 from api.pretix.query import get_conference_tickets, get_voucher
 from api.pretix.types import TicketItem, Voucher
 from api.schedule.types import Room, ScheduleItem, ScheduleItemUser
@@ -239,6 +240,14 @@ class Conference:
     @strawberry_django.field
     def sponsors_by_level(self) -> list[SponsorsByLevel]:
         return self.sponsor_levels.all()
+
+    @strawberry_django.field
+    def media_partners(self) -> list[MediaPartner]:
+        return (
+            self.media_partnerships.published()
+            .select_related("community")
+            .order_by("community__name")
+        )
 
     @strawberry.field
     def copy(self, info: Info, key: str, language: str | None = None) -> str | None:

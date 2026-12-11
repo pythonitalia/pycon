@@ -1,7 +1,15 @@
+import csv
+import io
+
+from django import forms
 from django.contrib import admin, messages
-from django.urls import reverse
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
 
+from conferences.models import Conference
 from custom_admin.admin import HTTPS_URL_FORMFIELD_OVERRIDES
 from custom_admin.audit import create_change_admin_log_entry
 from media_partners.models import (
@@ -10,6 +18,7 @@ from media_partners.models import (
     InvalidStatusTransition,
     MediaPartnership,
 )
+from media_partners.notion_import import import_notion_rows
 
 
 class CommunityContactInline(admin.TabularInline):
@@ -20,9 +29,9 @@ class CommunityContactInline(admin.TabularInline):
 @admin.register(Community)
 class CommunityAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_URL_FORMFIELD_OVERRIDES
-    list_display = ("name", "kind", "language", "is_active")
+    list_display = ("name", "full_name", "kind", "language", "is_active")
     list_filter = ("kind", "language", "is_active")
-    search_fields = ("name", "contacts__email", "contacts__name")
+    search_fields = ("name", "full_name", "contacts__email", "contacts__name")
     inlines = [CommunityContactInline]
 
     def get_search_results(self, request, queryset, search_term):
@@ -92,6 +101,18 @@ mark_as_declined = _make_transition_action(MediaPartnership.Status.DECLINED)
 mark_as_no_reply = _make_transition_action(MediaPartnership.Status.NO_REPLY)
 
 
+class NotionImportForm(forms.Form):
+    conference = forms.ModelChoiceField(queryset=Conference.objects.order_by("-start"))
+    csv_file = forms.FileField(
+        label="CSV file", help_text="Notion database exported as CSV."
+    )
+    dry_run = forms.BooleanField(
+        required=False,
+        initial=True,
+        help_text="Show what would be imported without saving anything.",
+    )
+
+
 @admin.register(MediaPartnership)
 class MediaPartnershipAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_URL_FORMFIELD_OVERRIDES
@@ -115,3 +136,42 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
         mark_as_declined,
         mark_as_no_reply,
     ]
+
+    change_list_template = "admin/media_partners/mediapartnership/change_list.html"
+
+    def get_urls(self):
+        return [
+            path(
+                "import-notion/",
+                self.admin_site.admin_view(self.import_notion_view),
+                name="media-partners-import-notion",
+            ),
+        ] + super().get_urls()
+
+    def import_notion_view(self, request):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+
+        form = NotionImportForm(request.POST or None, request.FILES or None)
+        report = None
+        if request.method == "POST" and form.is_valid():
+            data = form.cleaned_data
+            text = data["csv_file"].read().decode("utf-8-sig")
+            rows = list(csv.DictReader(io.StringIO(text)))
+            with transaction.atomic():
+                report = sorted(import_notion_rows(data["conference"], rows))
+                if data["dry_run"]:
+                    transaction.set_rollback(True)
+
+        return TemplateResponse(
+            request,
+            "admin/media_partners/mediapartnership/import_notion.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Import media partners from Notion",
+                "opts": self.model._meta,
+                "form": form,
+                "report": report,
+                "dry_run": form.cleaned_data.get("dry_run") if report else None,
+            },
+        )
