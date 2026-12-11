@@ -1716,7 +1716,7 @@ input UpdateSubmissionInput {
   speakerMastodonHandle: String!
   speakerAvailabilities: JSON!
   topic: ID = null
-  tags: [ID!]! = []
+  tags: [ID!] = null
   materials: [SubmissionMaterialInput!]! = []
   doNotRecord: Boolean! = false
 }
