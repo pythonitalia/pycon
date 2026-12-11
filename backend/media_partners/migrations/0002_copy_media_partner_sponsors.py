@@ -1,4 +1,7 @@
 from django.db import migrations
+from django.db.models.functions import Lower
+
+MEDIA_PARTNER_LEVELS = ["media partners", "partners", "partner"]
 
 
 def copy_media_partner_sponsors(apps, schema_editor):
@@ -6,9 +9,11 @@ def copy_media_partner_sponsors(apps, schema_editor):
     Community = apps.get_model("media_partners", "Community")
     MediaPartnership = apps.get_model("media_partners", "MediaPartnership")
 
-    levels = SponsorLevel.objects.filter(
-        name__icontains="media partner"
-    ).prefetch_related("sponsors")
+    levels = (
+        SponsorLevel.objects.annotate(lower_name=Lower("name"))
+        .filter(lower_name__in=MEDIA_PARTNER_LEVELS)
+        .prefetch_related("sponsors")
+    )
 
     for level in levels:
         for sponsor in level.sponsors.all():

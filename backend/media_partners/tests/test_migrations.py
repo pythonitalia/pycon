@@ -17,15 +17,15 @@ copy_media_partner_sponsors = import_module(
 
 def test_media_partner_sponsors_become_published_partnerships():
     pyroma = SponsorFactory(name="PyRoma", link="https://pyroma.org")
-    gold_sponsor = SponsorFactory(name="Acme")
-    edition_2025, edition_2026 = ConferenceFactory(), ConferenceFactory()
+    acme = SponsorFactory(name="Acme")
+    edition_2022, edition_2025 = ConferenceFactory(), ConferenceFactory()
+    SponsorLevelFactory(name="Partners", conference=edition_2022, sponsors=[pyroma])
     SponsorLevelFactory(
         name="Media Partners", conference=edition_2025, sponsors=[pyroma]
     )
     SponsorLevelFactory(
-        name="Media partner", conference=edition_2026, sponsors=[pyroma]
+        name="Exclusive Tech Partner", conference=edition_2025, sponsors=[acme]
     )
-    SponsorLevelFactory(name="Gold", conference=edition_2026, sponsors=[gold_sponsor])
 
     copy_media_partner_sponsors(apps, None)
     copy_media_partner_sponsors(apps, None)
@@ -39,7 +39,7 @@ def test_media_partner_sponsors_become_published_partnerships():
         MediaPartnership.objects.values_list("conference", "community", "status")
     ) == {
         (edition_2025.id, community.id, MediaPartnership.Status.PUBLISHED),
-        (edition_2026.id, community.id, MediaPartnership.Status.PUBLISHED),
+        (edition_2022.id, community.id, MediaPartnership.Status.PUBLISHED),
     }
 
 
