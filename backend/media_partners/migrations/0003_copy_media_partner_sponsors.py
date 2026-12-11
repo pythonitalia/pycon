@@ -1,6 +1,8 @@
 from django.db import migrations
 from django.db.models.functions import Lower
 
+from media_partners.names import name_key
+
 MEDIA_PARTNER_LEVELS = ["media partners", "partners", "partner"]
 
 
@@ -15,13 +17,16 @@ def copy_media_partner_sponsors(apps, schema_editor):
         .prefetch_related("sponsors")
     )
 
+    communities = {name_key(c.name): c for c in Community.objects.all()}
+
     for level in levels:
         for sponsor in level.sponsors.all():
-            community = Community.objects.filter(name__iexact=sponsor.name).first()
+            community = communities.get(name_key(sponsor.name))
             if community is None:
                 community = Community.objects.create(
                     name=sponsor.name, website=sponsor.link, logo=sponsor.image.name
                 )
+                communities[name_key(community.name)] = community
 
             MediaPartnership.objects.get_or_create(
                 conference_id=level.conference_id,
@@ -40,7 +45,7 @@ def _override(value, community_value):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("media_partners", "0001_initial"),
+        ("media_partners", "0002_community_full_name"),
         ("sponsors", "0014_alter_sponsorbenefit_options_and_more"),
     ]
 

@@ -8,7 +8,7 @@ from model_utils import FieldTracker
 from model_utils.models import TimeStampedModel
 
 from custom_admin.audit import create_change_admin_log_entry
-from media_partners.querysets import MediaPartnershipQuerySet
+from media_partners.querysets import CommunityQuerySet, MediaPartnershipQuerySet
 
 
 class InvalidStatusTransition(Exception):
@@ -33,7 +33,17 @@ class Community(TimeStampedModel):
         ASSOCIATION = "association", _("Association")
         OTHER = "other", _("Other")
 
-    name = models.CharField(_("name"), max_length=200)
+    name = models.CharField(
+        _("name"),
+        max_length=200,
+        help_text=_("The name shown on the website."),
+    )
+    full_name = models.CharField(
+        _("full name"),
+        max_length=200,
+        blank=True,
+        help_text=_("Longer name used internally, e.g. Python Milano for PyMI."),
+    )
     kind = models.CharField(
         _("kind"), max_length=30, choices=Kind.choices, default=Kind.OTHER
     )
@@ -64,6 +74,8 @@ class Community(TimeStampedModel):
         ),
     )
     notes = models.TextField(_("notes"), blank=True)
+
+    objects = CommunityQuerySet().as_manager()
 
     class Meta:
         ordering = ["name"]

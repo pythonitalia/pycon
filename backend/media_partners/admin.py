@@ -20,9 +20,9 @@ class CommunityContactInline(admin.TabularInline):
 @admin.register(Community)
 class CommunityAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_URL_FORMFIELD_OVERRIDES
-    list_display = ("name", "kind", "language", "is_active")
+    list_display = ("name", "full_name", "kind", "language", "is_active")
     list_filter = ("kind", "language", "is_active")
-    search_fields = ("name", "contacts__email", "contacts__name")
+    search_fields = ("name", "full_name", "contacts__email", "contacts__name")
     inlines = [CommunityContactInline]
 
     def get_search_results(self, request, queryset, search_term):

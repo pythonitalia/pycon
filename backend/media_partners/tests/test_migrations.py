@@ -11,7 +11,7 @@ from sponsors.tests.factories import SponsorFactory, SponsorLevelFactory
 pytestmark = pytest.mark.django_db
 
 copy_media_partner_sponsors = import_module(
-    "media_partners.migrations.0002_copy_media_partner_sponsors"
+    "media_partners.migrations.0003_copy_media_partner_sponsors"
 ).copy_media_partner_sponsors
 
 
