@@ -1,8 +1,10 @@
 import csv
+import io
 from datetime import UTC, datetime
 
 import pytest
-from django.core.management import call_command
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 
 from conferences.tests.factories import ConferenceFactory
 from languages.tests.factories import LanguageFactory
@@ -30,17 +32,32 @@ COLUMNS = [
 ]
 
 
-@pytest.fixture
-def import_notion(tmp_path):
-    def run(conference, *rows, dry_run=False):
-        csv_file = tmp_path / "notion.csv"
-        with open(csv_file, "w", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=COLUMNS, restval="")
-            writer.writeheader()
-            writer.writerows(rows)
+IMPORT_URL = reverse("admin:media-partners-import-notion")
 
-        args = [conference.code, str(csv_file)]
-        call_command("import_notion_media_partners", *args, dry_run=dry_run)
+
+def notion_csv(*rows):
+    file = io.StringIO()
+    writer = csv.DictWriter(file, fieldnames=COLUMNS, restval="")
+    writer.writeheader()
+    writer.writerows(rows)
+    return SimpleUploadedFile("notion.csv", file.getvalue().encode("utf-8-sig"))
+
+
+@pytest.fixture
+def import_notion(client, admin_superuser, mocker):
+    mocker.patch(
+        "custom_admin.template_backends.AstroContentLoader.get_contents",
+        return_value="{% block content %}{% endblock %}",
+    )
+    client.force_login(admin_superuser)
+
+    def run(conference, *rows, dry_run=False):
+        data = {"conference": conference.pk, "csv_file": notion_csv(*rows)}
+        if dry_run:
+            data["dry_run"] = "on"
+        response = client.post(IMPORT_URL, data)
+        assert response.status_code == 200
+        return response.context["report"]
 
     return run
 
@@ -187,17 +204,30 @@ def test_url_names_and_do_not_contact_rows(import_notion):
     assert not Community.objects.get(name="Data Pizza").is_active
 
 
-def test_dry_run_reports_the_matches_and_saves_nothing(import_notion, capsys):
+def test_dry_run_reports_the_matches_and_saves_nothing(import_notion):
     CommunityFactory(name="Python Bari")
     conference = ConferenceFactory()
 
-    import_notion(
+    report = import_notion(
         conference, {"Community": "PyBari"}, {"Community": "GrUSP"}, dry_run=True
     )
 
-    assert capsys.readouterr().out.splitlines() == [
+    assert report == [
         "Matched: PyBari -> Python Bari",
         "New community: GrUSP",
     ]
     assert Community.objects.get().name == "Python Bari"
     assert not MediaPartnership.objects.exists()
+
+
+def test_import_needs_permission_to_add_media_partnerships(client, admin_user):
+    client.force_login(admin_user)
+    conference = ConferenceFactory()
+
+    response = client.post(
+        IMPORT_URL,
+        {"conference": conference.pk, "csv_file": notion_csv({"Community": "GrUSP"})},
+    )
+
+    assert response.status_code == 403
+    assert not Community.objects.exists()
