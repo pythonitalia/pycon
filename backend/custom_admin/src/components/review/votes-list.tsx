@@ -3,9 +3,7 @@ import { CollapsibleCard } from "./collapsible-card";
 import type { ReviewItemFieldsFragment } from "./review.generated";
 import { scoreColor } from "./score-color";
 import { SectionLabel } from "./section";
-import type { ReviewProposalItem } from "./types";
-
-type ScoreOption = { id: string; label: string; numericValue: number };
+import type { ReviewProposalItem, ScoreOption } from "./types";
 
 type Props = {
   votes: ReviewItemFieldsFragment["votes"];
