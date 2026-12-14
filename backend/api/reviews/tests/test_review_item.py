@@ -49,7 +49,7 @@ QUERY = """query($sessionId: ID!, $itemId: ID!) {
             why
             formAnswers { label value }
             hasSentProposal
-            previousGrants { conference status }
+            previousGrants { conference status adminUrl }
         }
     }
 }"""
@@ -205,7 +205,9 @@ def test_review_grant(
     earlier_conference = ConferenceFactory(
         name="PyCon 2024", organizer=conference.organizer
     )
-    GrantFactory(conference=earlier_conference, user=applicant, status="approved")
+    earlier_grant = GrantFactory(
+        conference=earlier_conference, user=applicant, status="approved"
+    )
     GrantFactory(conference=ConferenceFactory(), user=applicant)
     UserReviewFactory(
         review_session=review_session,
@@ -246,7 +248,11 @@ def test_review_grant(
     )
     assert data["hasSentProposal"] is True
     assert data["previousGrants"] == [
-        {"conference": "PyCon 2024", "status": "Approved"}
+        {
+            "conference": "PyCon 2024",
+            "status": "Approved",
+            "adminUrl": f"/admin/grants/grant/{earlier_grant.id}/change/",
+        }
     ]
     assert data["myVote"]["privateComment"] == "Only me"
     assert [vote["comment"] for vote in data["votes"]] == ["Fine"]
