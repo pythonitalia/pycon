@@ -84,6 +84,7 @@ fragment ReviewGrantFields on ReviewGrant {
   previousGrants {
     conference
     status
+    adminUrl
   }
   adminUrl
 }
