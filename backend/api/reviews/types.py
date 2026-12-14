@@ -277,8 +277,7 @@ class ReviewGrant(ReviewItem):
         return cls(
             id=grant.id,
             is_mine=grant.user_id == user.id,
-            # Grant reviews are blind: reviewers never see each other's votes.
-            votes=[vote for vote in votes if vote.is_mine],
+            votes=votes,
             my_vote=my_vote,
             name=grant.name,
             full_name=grant.full_name,
@@ -338,6 +337,8 @@ def _build_votes(
         .order_by("created")
     )
     my_vote = next((vote for vote in votes if vote.user_id == user.id), None)
+    if adapter.votes_are_blind:
+        votes = [my_vote] if my_vote else []
 
     return (
         [

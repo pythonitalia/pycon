@@ -1,17 +1,13 @@
-import { Button, Callout, Flex, Grid } from "@radix-ui/themes";
-import { GrantPanel } from "./grant-panel";
-import { ProposalPanel } from "./proposal-panel";
+import { Button, Callout, Flex } from "@radix-ui/themes";
+import type { ReviewItemKind } from "./item-kinds";
 import { useReviewItemSuspenseQuery } from "./review.generated";
-import { SpeakerCard } from "./speaker-card";
+import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 import { VoteBar } from "./vote-bar";
-import { VotesList } from "./votes-list";
-
-type ScoreOption = { id: string; label: string; numericValue: number };
 
 type Props = {
   itemId: string;
-  isGrants: boolean;
+  kind: ReviewItemKind;
   scoreOptions: ScoreOption[];
   canGoBack: boolean;
   onVoted: (message: string) => void;
@@ -21,7 +17,7 @@ type Props = {
 
 export const ItemReview = ({
   itemId,
-  isGrants,
+  kind,
   scoreOptions,
   canGoBack,
   onVoted,
@@ -35,15 +31,13 @@ export const ItemReview = ({
     variables: { reviewSessionId, itemId },
     fetchPolicy: "cache-and-network",
   });
-  const noun = isGrants ? "grant" : "proposal";
 
   if (!item) {
     return (
       <Flex direction="column" gap="3" align="start">
         <Callout.Root color="red">
           <Callout.Text>
-            This {noun} isn't in this review session
-            {isGrants ? "." : ", or it was cancelled."}
+            This {kind.noun} isn't in this review session.
           </Callout.Text>
         </Callout.Root>
         <Flex gap="3">
@@ -53,45 +47,25 @@ export const ItemReview = ({
             </Button>
           )}
           <Button variant="soft" onClick={onSkip}>
-            Go to the next {noun}
+            Go to the next {kind.noun}
           </Button>
         </Flex>
       </Flex>
     );
   }
 
-  const itemTitle =
-    item.__typename === "ReviewProposal"
-      ? (item.title.en ?? item.title.it ?? "")
-      : item.__typename === "ReviewGrant"
-        ? item.fullName
-        : "";
-
   return (
     <Flex direction="column" gap="4" style={{ paddingBottom: 140 }}>
       {item.isMine && (
         <Callout.Root color="amber">
-          <Callout.Text>This is your {noun}. Press No vote.</Callout.Text>
+          <Callout.Text>This is your {kind.noun}. Press No vote.</Callout.Text>
         </Callout.Root>
       )}
-      {item.__typename === "ReviewProposal" && (
-        <Grid columns={{ initial: "1", md: "minmax(0, 1fr) 360px" }} gap="5">
-          <ProposalPanel proposal={item} />
-          <Flex direction="column" gap="4">
-            <VotesList
-              votes={item.votes}
-              scoreOptions={scoreOptions}
-              rankings={item.rankings}
-            />
-            <SpeakerCard speaker={item.speaker} />
-          </Flex>
-        </Grid>
-      )}
-      {item.__typename === "ReviewGrant" && <GrantPanel grant={item} />}
+      <kind.Panel item={item} scoreOptions={scoreOptions} />
       <VoteBar
         itemId={item.id}
-        itemTitle={itemTitle}
-        isGrants={isGrants}
+        itemTitle={kind.title(item)}
+        kind={kind}
         myVote={item.myVote}
         scoreOptions={scoreOptions}
         canGoBack={canGoBack}

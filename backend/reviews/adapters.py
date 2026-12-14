@@ -47,6 +47,8 @@ def _scored_vote_count(review_session_id: int) -> Count:
 class ReviewAdapter(Protocol):
     """Protocol defining the interface for review type adapters."""
 
+    votes_are_blind: bool
+
     @property
     def shortlist_template(self) -> str:
         """Template name for the shortlist view."""
@@ -99,6 +101,8 @@ class ReviewAdapter(Protocol):
 
 class ProposalsReviewAdapter:
     """Adapter for handling Proposals (Submissions) reviews."""
+
+    votes_are_blind = False
 
     @property
     def shortlist_template(self) -> str:
@@ -260,6 +264,8 @@ class ProposalsReviewAdapter:
 
 class GrantsReviewAdapter:
     """Adapter for handling Grants (Financial Aid) reviews."""
+
+    votes_are_blind = True
 
     @property
     def shortlist_template(self) -> str:
