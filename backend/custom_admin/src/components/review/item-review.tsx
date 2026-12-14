@@ -55,7 +55,7 @@ export const ItemReview = ({
   }
 
   return (
-    <Flex direction="column" gap="4" style={{ paddingBottom: 140 }}>
+    <Flex direction="column" gap="4">
       {item.isMine && (
         <Callout.Root color="amber">
           <Callout.Text>This is your {kind.noun}. Press No vote.</Callout.Text>
