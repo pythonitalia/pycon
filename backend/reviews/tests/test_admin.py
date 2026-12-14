@@ -1073,10 +1073,41 @@ def test_review_screen(
     assert response.template_name == "astro/review.html"
     assert response.context_data["review_session_id"] == review_session.id
     assert response.context_data["item_id"] == item_id
-    assert [screen["url"] for screen in response.context_data["screens"]] == [
-        f"/admin/reviews/reviewsession/{review_session.id}/review/start/",
-        f"/admin/reviews/reviewsession/{review_session.id}/review/shortlist/",
-    ]
+
+
+@pytest.mark.parametrize(
+    "session_type, status, screen_ids",
+    [
+        (
+            ReviewSession.SessionType.PROPOSALS,
+            ReviewSession.Status.REVIEWING,
+            ["review", "shortlist"],
+        ),
+        (
+            ReviewSession.SessionType.GRANTS,
+            ReviewSession.Status.REVIEWING,
+            ["review"],
+        ),
+        (
+            ReviewSession.SessionType.GRANTS,
+            ReviewSession.Status.COMPLETED,
+            ["review", "shortlist"],
+        ),
+    ],
+)
+def test_review_screen_links_the_shortlist_only_when_it_can_be_seen(
+    rf: RequestFactory,
+    session_type: ReviewSession.SessionType,
+    status: ReviewSession.Status,
+    screen_ids: list[str],
+) -> None:
+    review_session = ReviewSessionFactory(session_type=session_type, status=status)
+    request = rf.get("/")
+    request.user = _make_reviewer(review_session.conference)
+
+    response = _open_review_screen(request, review_session.id, None)
+
+    assert [screen["id"] for screen in response.context_data["screens"]] == screen_ids
 
 
 @pytest.mark.parametrize("item_id", [None, 345], ids=["start", "item"])
