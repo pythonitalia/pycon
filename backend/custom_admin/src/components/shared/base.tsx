@@ -16,7 +16,10 @@ type Props = {
 
 const client = new ApolloClient({
   uri: "/admin/graphql",
-  cache: new InMemoryCache(),
+  cache: new InMemoryCache({
+    // Apollo can't match fragments on an interface without knowing its types.
+    possibleTypes: { ReviewItem: ["ReviewProposal", "ReviewGrant"] },
+  }),
 });
 
 export const Base = ({
