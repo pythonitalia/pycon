@@ -1,13 +1,17 @@
 from decimal import Decimal
-from typing import Literal
 
 import pytest
 from django.contrib.admin import AdminSite
 from django.contrib.admin.models import LogEntry
-from django.test import Client
+from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpRequest
+from django.template.response import TemplateResponse
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from pytest_mock import MockerFixture
 
+from conferences.models import Conference
 from conferences.tests.factories import ConferenceFactory
 from grants.models import Grant
 from grants.tests.factories import (
@@ -324,94 +328,6 @@ def test_grants_review_std_dev(rf, scores, expected_std_dev):
         assert grant_to_check.std_dev is None
     else:
         assert grant_to_check.std_dev == pytest.approx(expected_std_dev, abs=0.01)
-
-
-def test_review_start_view_when_no_items_are_left(rf, mocker):
-    mock_messages = mocker.patch("reviews.admin.messages")
-
-    tag = SubmissionTagFactory()
-    user = UserFactory(is_staff=True, is_superuser=True)
-
-    conference = ConferenceFactory()
-
-    review_session = ReviewSessionFactory(
-        conference=conference,
-        session_type=ReviewSession.SessionType.PROPOSALS,
-    )
-    score = AvailableScoreOptionFactory(review_session=review_session, numeric_value=0)
-    AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-
-    submission_1 = SubmissionFactory(conference=conference)
-    submission_1.tags.add(tag)
-    submission_2 = SubmissionFactory(conference=conference)
-    submission_2.tags.add(tag)
-
-    UserReviewFactory(
-        review_session=review_session,
-        proposal=submission_1,
-        user=user,
-        score=score,
-    )
-
-    UserReviewFactory(
-        review_session=review_session,
-        proposal=submission_2,
-        user=user,
-        score=score,
-    )
-
-    request = rf.get("/")
-    request.user = user
-
-    admin = ReviewSessionAdmin(ReviewSession, AdminSite())
-    response = admin.review_start_view(request, review_session.id)
-
-    assert response.status_code == 302
-    assert (
-        response.url
-        == f"/admin/reviews/reviewsession/{review_session.id}/review/shortlist/"
-    )
-    mock_messages.warning.assert_called_once_with(request, "No new proposal to review.")
-
-
-def test_review_start_view(rf, mocker):
-    mocker.patch("reviews.admin.messages")
-
-    tag = SubmissionTagFactory()
-    user = UserFactory(is_staff=True, is_superuser=True)
-
-    conference = ConferenceFactory()
-
-    review_session = ReviewSessionFactory(
-        conference=conference,
-        session_type=ReviewSession.SessionType.PROPOSALS,
-    )
-    score = AvailableScoreOptionFactory(review_session=review_session, numeric_value=0)
-    AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-
-    submission_1 = SubmissionFactory(conference=conference)
-    submission_1.tags.add(tag)
-    submission_2 = SubmissionFactory(conference=conference)
-    submission_2.tags.add(tag)
-
-    UserReviewFactory(
-        review_session=review_session,
-        proposal=submission_2,
-        user=user,
-        score=score,
-    )
-
-    request = rf.get("/")
-    request.user = user
-
-    admin = ReviewSessionAdmin(ReviewSession, AdminSite())
-    response = admin.review_start_view(request, review_session.id)
-
-    assert response.status_code == 302
-    assert (
-        response.url
-        == f"/admin/reviews/reviewsession/{review_session.id}/review/{submission_1.id}/"
-    )
 
 
 def test_save_review_grants_updates_grant_and_creates_reimbursements(rf):
@@ -926,40 +842,6 @@ def test_proposals_review_process_shortlist_post(rf):
     assert submission_2.pending_status == "rejected"
 
 
-def test_proposals_review_get_review_context(rf):
-    user = UserFactory(is_staff=True, is_superuser=True)
-    conference = ConferenceFactory()
-
-    review_session = ReviewSessionFactory(
-        conference=conference,
-        session_type=ReviewSession.SessionType.PROPOSALS,
-        status=ReviewSession.Status.REVIEWING,
-    )
-    AvailableScoreOptionFactory(review_session=review_session, numeric_value=0)
-    AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-
-    tag = SubmissionTagFactory()
-    submission = SubmissionFactory(conference=conference)
-    submission.tags.add(tag)
-
-    request = rf.get("/")
-    request.user = user
-
-    adapter = get_review_adapter(review_session)
-    context = adapter.get_review_context(
-        request, review_session, submission.id, None, AdminSite()
-    )
-
-    assert "proposal" in context
-    assert "languages" in context
-    assert "available_scores" in context
-    assert "speaker" in context
-    assert "tags_to_filter" in context
-    assert context["proposal"].id == submission.id
-    assert context["proposal_id"] == submission.id
-    assert context["review_session_id"] == review_session.id
-
-
 # --- GrantsReviewAdapter Tests ---
 
 
@@ -1095,58 +977,10 @@ def _make_review(
     )
 
 
-def _vote_url(review_session: ReviewSession, item: Submission | Grant) -> str:
-    return reverse(
-        "admin:reviews-vote-view",
-        kwargs={"review_session_id": review_session.id, "review_item_id": item.id},
-    )
-
-
 def _shortlist_url(review_session: ReviewSession) -> str:
     return reverse(
         "admin:reviews-shortlist", kwargs={"review_session_id": review_session.id}
     )
-
-
-def test_abstain_saves_empty_score_and_comment_and_item_does_not_come_back(
-    client: Client, admin_superuser: User, review_session: ReviewSession
-) -> None:
-    client.force_login(admin_superuser)
-    score = AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-    item = _make_proposal_or_grant(review_session)
-
-    client.post(
-        _vote_url(review_session, item),
-        {"_abstain": "Abstain", "score": score.id, "comment": "I know them"},
-    )
-
-    review = UserReview.objects.get(review_session=review_session)
-    assert review.user == admin_superuser
-    assert review.score is None
-    assert review.comment == "I know them"
-    adapter = get_review_adapter(review_session)
-    assert adapter.get_next_to_review_item_id(review_session, admin_superuser) is None
-
-
-def test_vote_without_score_saves_nothing_and_vote_with_score_replaces_abstention(
-    client: Client, admin_superuser: User, review_session: ReviewSession
-) -> None:
-    client.force_login(admin_superuser)
-    score = AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-    unvoted_item = _make_proposal_or_grant(review_session)
-    abstained_item = _make_proposal_or_grant(review_session)
-    review = _make_review(
-        review_session, abstained_item, score=None, user=admin_superuser
-    )
-
-    client.post(_vote_url(review_session, unvoted_item), {"_next": "Vote"})
-    client.post(
-        _vote_url(review_session, abstained_item), {"_next": "Vote", "score": score.id}
-    )
-
-    assert list(UserReview.objects.filter(review_session=review_session)) == [review]
-    review.refresh_from_db()
-    assert review.score == score
 
 
 def test_next_item_to_review_does_not_count_abstentions(
@@ -1165,39 +999,19 @@ def test_next_item_to_review_does_not_count_abstentions(
 
 
 @pytest.mark.parametrize(
-    "session_type, status, page, expected_count",
+    "session_type, status",
     [
-        pytest.param(
-            ReviewSession.SessionType.PROPOSALS,
-            ReviewSession.Status.REVIEWING,
-            "vote",
-            "Total votes: 1",
-            id="proposals-vote-page",
-        ),
-        pytest.param(
-            ReviewSession.SessionType.PROPOSALS,
-            ReviewSession.Status.REVIEWING,
-            "shortlist",
-            "numOfVotes: 1,",
-            id="proposals-shortlist",
-        ),
-        pytest.param(
-            ReviewSession.SessionType.GRANTS,
-            ReviewSession.Status.COMPLETED,
-            "shortlist",
-            "numOfVotes: 1,",
-            id="grants-shortlist",
-        ),
+        (ReviewSession.SessionType.PROPOSALS, ReviewSession.Status.REVIEWING),
+        (ReviewSession.SessionType.GRANTS, ReviewSession.Status.COMPLETED),
     ],
+    ids=["proposals", "grants"],
 )
 @pytest.mark.usefixtures("stub_astro_admin_base")
-def test_review_pages_show_abstained_and_count_scored_votes_only(
+def test_shortlist_shows_abstained_and_counts_scored_votes_only(
     client: Client,
     admin_superuser: User,
     session_type: ReviewSession.SessionType,
     status: ReviewSession.Status,
-    page: Literal["vote", "shortlist"],
-    expected_count: str,
 ) -> None:
     client.force_login(admin_superuser)
     review_session = ReviewSessionFactory(session_type=session_type, status=status)
@@ -1219,38 +1033,71 @@ def test_review_pages_show_abstained_and_count_scored_votes_only(
         comment="I know them",
     )
 
-    url = (
-        _vote_url(review_session, item)
-        if page == "vote"
-        else _shortlist_url(review_session)
-    )
-    response = client.get(url)
+    response = client.get(_shortlist_url(review_session))
 
     content = " ".join(response.content.decode().split())
-    assert expected_count in content
+    assert "numOfVotes: 1," in content
     assert "<strong>Passing Reviewer</strong> Abstained <br /> I know them" in content
     assert "<strong>Scoring Reviewer</strong> voted Absolutely (2)" in content
 
 
-@pytest.mark.usefixtures("stub_astro_admin_base")
-def test_review_page_tells_me_i_abstained(
-    client: Client, admin_superuser: User, review_session: ReviewSession
+def _make_reviewer(conference: Conference) -> User:
+    user = UserFactory(is_staff=True, is_superuser=False)
+    user.admin_conferences.add(conference)
+    user.user_permissions.add(
+        *Permission.objects.filter(
+            codename__in=["review_reviewsession", "view_submission", "view_grant"]
+        )
+    )
+    return user
+
+
+def _open_review_screen(
+    request: HttpRequest, review_session_id: int, item_id: int | None
+) -> TemplateResponse:
+    admin = ReviewSessionAdmin(ReviewSession, AdminSite())
+    if item_id is None:
+        return admin.review_start_view(request, review_session_id)
+    return admin.review_view(request, review_session_id, item_id)
+
+
+@pytest.mark.parametrize("item_id", [None, 345], ids=["start", "item"])
+def test_review_screen(
+    rf: RequestFactory, review_session: ReviewSession, item_id: int | None
 ) -> None:
-    client.force_login(admin_superuser)
-    score = AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
-    abstained_item = _make_proposal_or_grant(review_session)
-    scored_item = _make_proposal_or_grant(review_session)
-    unreviewed_item = _make_proposal_or_grant(review_session)
-    _make_review(review_session, abstained_item, score=None, user=admin_superuser)
-    _make_review(review_session, scored_item, score=score, user=admin_superuser)
+    request = rf.get("/")
+    request.user = _make_reviewer(review_session.conference)
 
-    abstained_page = client.get(_vote_url(review_session, abstained_item))
-    scored_page = client.get(_vote_url(review_session, scored_item))
-    unreviewed_page = client.get(_vote_url(review_session, unreviewed_item))
+    response = _open_review_screen(request, review_session.id, item_id)
 
-    assert "You abstained" in abstained_page.content.decode()
-    assert "You abstained" not in scored_page.content.decode()
-    assert "You abstained" not in unreviewed_page.content.decode()
+    assert response.template_name == "astro/review.html"
+    assert response.context_data["review_session_id"] == review_session.id
+    assert response.context_data["item_id"] == item_id
+    assert [screen["url"] for screen in response.context_data["screens"]] == [
+        f"/admin/reviews/reviewsession/{review_session.id}/review/start/",
+        f"/admin/reviews/reviewsession/{review_session.id}/review/shortlist/",
+    ]
+
+
+@pytest.mark.parametrize("item_id", [None, 345], ids=["start", "item"])
+def test_review_screen_refuses_reviewer_of_another_conference(
+    rf: RequestFactory, review_session: ReviewSession, item_id: int | None
+) -> None:
+    request = rf.get("/")
+    request.user = _make_reviewer(ConferenceFactory())
+
+    with pytest.raises(PermissionDenied):
+        _open_review_screen(request, review_session.id, item_id)
+
+
+def test_review_screen_of_unknown_session_is_not_found(
+    rf: RequestFactory, admin_superuser: User
+) -> None:
+    request = rf.get("/")
+    request.user = admin_superuser
+
+    with pytest.raises(Http404):
+        _open_review_screen(request, 0, None)
 
 
 def test_get_review_adapter_with_invalid_session_type():
