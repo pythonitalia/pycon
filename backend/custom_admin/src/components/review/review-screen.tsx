@@ -10,7 +10,7 @@ import {
 } from "@radix-ui/themes";
 import { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ReviewSessionType } from "../../types";
+import { itemKindFor } from "./item-kinds";
 import { ItemReview } from "./item-review";
 import { useNavActionsSlot } from "./nav";
 import {
@@ -37,7 +37,7 @@ const ReviewScreenContent = () => {
   } = useReviewScreenSessionSuspenseQuery({
     variables: { reviewSessionId },
   });
-  const isGrants = reviewSession.sessionType === ReviewSessionType.Grants;
+  const kind = itemKindFor(reviewSession.sessionType);
 
   const navActions = useNavActionsSlot();
   const [initialState] = useState(readUrlState);
@@ -147,7 +147,7 @@ const ReviewScreenContent = () => {
           <ItemReview
             key={currentId}
             itemId={currentId}
-            isGrants={isGrants}
+            kind={kind}
             scoreOptions={reviewSession.scoreOptions}
             canGoBack={position > 0}
             onVoted={onVoted}

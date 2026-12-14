@@ -28,7 +28,7 @@ export const TagFilter = ({ tags, excluded, onChange }: Props) => {
           Don't show me these tags
         </Text>
         <Text as="p" size="1" color="gray" mb="3">
-          Proposals with any of these tags are skipped in your queue.
+          Items with any of these tags are skipped in your queue.
         </Text>
         <Flex gap="3" mb="3">
           <Button
@@ -58,7 +58,7 @@ export const TagFilter = ({ tags, excluded, onChange }: Props) => {
           ))}
         </Flex>
         <Text as="p" size="1" color="gray" mt="3">
-          Applies from the next proposal.
+          Applies from the next item.
         </Text>
       </Popover.Content>
     </Popover.Root>

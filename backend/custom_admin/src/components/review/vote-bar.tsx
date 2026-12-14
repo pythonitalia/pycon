@@ -8,21 +8,21 @@ import {
   TextArea,
 } from "@radix-ui/themes";
 import { useState } from "react";
+import type { ReviewItemKind } from "./item-kinds";
 import {
   type ReviewItemFieldsFragment,
   useVoteMutation,
 } from "./review.generated";
 import { scoreColor } from "./score-color";
+import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 
 const NO_VOTE = "no-vote";
 
-type ScoreOption = { id: string; label: string; numericValue: number };
-
 type Props = {
   itemId: string;
   itemTitle: string;
-  isGrants: boolean;
+  kind: ReviewItemKind;
   myVote: ReviewItemFieldsFragment["myVote"];
   scoreOptions: ScoreOption[];
   canGoBack: boolean;
@@ -34,7 +34,7 @@ type Props = {
 export const VoteBar = ({
   itemId,
   itemTitle,
-  isGrants,
+  kind,
   myVote,
   scoreOptions,
   canGoBack,
@@ -68,14 +68,12 @@ export const VoteBar = ({
             itemId,
             scoreOptionId: choice === NO_VOTE ? null : choice,
             comment,
-            ...(isGrants && { privateComment }),
+            ...(kind.hasPrivateComment && { privateComment }),
           },
         },
       });
       if (data?.vote.__typename === "NotFound") {
-        setError(
-          `This ${isGrants ? "grant" : "proposal"} or score option no longer exists.`,
-        );
+        setError(`This ${kind.noun} or score option no longer exists.`);
         return;
       }
       onVoted(`Saved ${labelOf(choice)} on “${itemTitle}”`);
@@ -149,15 +147,11 @@ export const VoteBar = ({
         <Flex gap="3" align="center" justify="between">
           <Flex gap="3" align="center" flexGrow="1" minWidth="0">
             <CommentBox
-              placeholder={
-                isGrants
-                  ? "Comment, visible to the grants team"
-                  : "Comment, visible to the other reviewers"
-              }
+              placeholder={kind.commentPlaceholder}
               value={comment}
               onChange={setComment}
             />
-            {isGrants && (
+            {kind.hasPrivateComment && (
               <CommentBox
                 placeholder="Private comment, only visible to you"
                 value={privateComment}
