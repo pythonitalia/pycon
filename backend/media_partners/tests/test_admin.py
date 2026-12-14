@@ -20,9 +20,16 @@ from media_partners.admin import (
     mark_as_declined,
     mark_as_no_reply,
     mark_as_to_contact,
+    send_invitation_email,
 )
 from media_partners.models import Community, MediaPartnership
-from media_partners.tests.factories import CommunityFactory, MediaPartnershipFactory
+from media_partners.tests.factories import (
+    CommunityContactFactory,
+    CommunityFactory,
+    MediaPartnershipFactory,
+)
+from notifications.models import EmailTemplateIdentifier
+from notifications.tests.factories import EmailTemplateFactory
 from users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -60,6 +67,28 @@ def test_transition_actions_move_only_partnerships_that_can_move(
     mock_messages.error.assert_called_once()
     mock_messages.success.assert_called_once_with(
         request, f"Marked 2 media partnerships as {to_status.label.lower()}."
+    )
+
+
+def test_send_invitation_email_reports_each_community_it_skips(rf, mocker, admin_user):
+    mock_messages = mocker.patch("media_partners.admin.messages")
+    ready = MediaPartnershipFactory()
+    CommunityContactFactory(community=ready.community)
+    EmailTemplateFactory(
+        conference=ready.conference,
+        identifier=EmailTemplateIdentifier.media_partner_invitation,
+    )
+    MediaPartnershipFactory(conference=ready.conference)
+    request = rf.get("/")
+    request.user = admin_user
+
+    send_invitation_email(None, request, MediaPartnership.objects.all())
+
+    ready.refresh_from_db()
+    assert ready.status == Status.CONTACTED
+    mock_messages.error.assert_called_once()
+    mock_messages.success.assert_called_once_with(
+        request, "Sent the invitation to 1 communities."
     )
 
 

@@ -17,6 +17,7 @@ from custom_admin.audit import (
     create_addition_admin_log_entry,
     create_change_admin_log_entry,
 )
+from media_partners.invitations import InvitationError, send_invitation
 from media_partners.models import (
     Community,
     CommunityContact,
@@ -202,6 +203,22 @@ def assign_to_me(modeladmin, request, queryset):
     messages.success(request, f"Assigned {len(queryset)} media partnerships to you.")
 
 
+@admin.action(description="Send invitation email", permissions=["change"])
+def send_invitation_email(modeladmin, request, queryset):
+    sent = 0
+    for partnership in queryset.select_related("community__language", "conference"):
+        try:
+            send_invitation(partnership, sent_by=request.user)
+        except (InvitationError, InvalidStatusTransition) as e:
+            messages.error(request, str(e))
+            continue
+
+        sent += 1
+
+    if sent:
+        messages.success(request, f"Sent the invitation to {sent} communities.")
+
+
 def _make_transition_action(status):
     @admin.action(description=f"Mark as {status.label.lower()}", permissions=["change"])
     def action(modeladmin, request, queryset):
@@ -276,6 +293,7 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
     autocomplete_fields = ("community", "assignee")
     readonly_fields = ("status",)
     actions = [
+        send_invitation_email,
         assign_to_me,
         mark_as_to_contact,
         mark_as_contacted,

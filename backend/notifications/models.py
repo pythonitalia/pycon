@@ -48,6 +48,11 @@ class EmailTemplateIdentifier(models.TextChoices):
 
     sponsorship_brochure = "sponsorship_brochure", _("Sponsorship brochure")
 
+    media_partner_invitation = (
+        "media_partner_invitation",
+        _("Media partner invitation"),
+    )
+
     visa_invitation_letter_download = (
         "visa_invitation_letter_download",
         _("Visa invitation letter download"),
@@ -163,6 +168,13 @@ class EmailTemplate(TimeStampedModel):
             *BASE_PLACEHOLDERS,
             "brochure_url",
             "conference_name",
+        ],
+        EmailTemplateIdentifier.media_partner_invitation: [
+            *BASE_PLACEHOLDERS,
+            "conference_name",
+            "community_name",
+            "contact_name",
+            "language",
         ],
         EmailTemplateIdentifier.visa_invitation_letter_download: [
             *BASE_PLACEHOLDERS,
