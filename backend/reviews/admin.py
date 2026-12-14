@@ -48,10 +48,8 @@ MY_REVIEW = ReviewArea("my-review", "My review")
 TEAM_REVIEW = ReviewArea("team-review", "Team review")
 
 REVIEW = ReviewScreen("review", "Review", MY_REVIEW, "reviews-start")
-REVIEW_SCREENS = (
-    REVIEW,
-    ReviewScreen("shortlist", "Shortlist", TEAM_REVIEW, "reviews-shortlist"),
-)
+SHORTLIST = ReviewScreen("shortlist", "Shortlist", TEAM_REVIEW, "reviews-shortlist")
+REVIEW_SCREENS = (REVIEW, SHORTLIST)
 
 
 def get_accepted_submissions(conference):
@@ -517,7 +515,9 @@ class ReviewSessionAdmin(ConferencePermissionMixin, admin.ModelAdmin):
             item_id=item_id,
             screen=REVIEW.id,
             screens=[
-                screen.as_nav_item(review_session.id) for screen in REVIEW_SCREENS
+                screen.as_nav_item(review_session.id)
+                for screen in REVIEW_SCREENS
+                if screen != SHORTLIST or review_session.can_see_shortlist_screen
             ],
             breadcrumbs=self._build_screen_breadcrumbs(review_session, REVIEW),
             title=REVIEW.title,
