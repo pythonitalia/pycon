@@ -1,6 +1,13 @@
 import pytest
 
 from conferences.tests.factories import ConferenceFactory
+from generic_forms.models import Form, FormQuestion
+from generic_forms.services import wrap_answers
+from generic_forms.tests.factories import (
+    FormAnswerFactory,
+    FormFactory,
+    FormQuestionFactory,
+)
 from grants.tests.factories import GrantFactory
 from participants.tests.factories import ParticipantFactory
 from reviews.tests.factories import AvailableScoreOptionFactory, UserReviewFactory
@@ -40,6 +47,7 @@ QUERY = """query($sessionId: ID!, $itemId: ID!) {
             countryType
             departureCountry
             why
+            formAnswers { label value }
             hasSentProposal
             previousGrants { conference status }
         }
@@ -151,7 +159,10 @@ def test_review_proposal(
     }
 
 
-def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_session):
+@pytest.mark.parametrize("has_form", [True, False], ids=["form", "legacy"])
+def test_review_grant(
+    admin_graphql_api_client, make_reviewer, grants_review_session, has_form
+):
     review_session = grants_review_session
     conference = review_session.conference
     reviewer = make_reviewer(conference)
@@ -167,6 +178,29 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
         departure_country="FR",
         why="To learn",
     )
+    if has_form:
+        form = FormFactory(conference=conference, purpose=Form.Purpose.GRANT)
+        why_question = FormQuestionFactory(
+            form=form,
+            label="Why do you need it?",
+            question_type=FormQuestion.QuestionType.TEXTAREA,
+            order=0,
+        )
+        diet_question = FormQuestionFactory(
+            form=form,
+            label="Diet",
+            question_type=FormQuestion.QuestionType.SELECT,
+            options=[{"id": "vegan", "label": "Vegan"}],
+            order=1,
+        )
+        grant.form_answer = FormAnswerFactory(
+            form=form,
+            user=applicant,
+            answers=wrap_answers(
+                {str(why_question.pk): "My motivation", str(diet_question.pk): "vegan"}
+            ),
+        )
+        grant.save()
     SubmissionFactory(conference=conference, speaker=applicant)
     earlier_conference = ConferenceFactory(
         name="PyCon 2024", organizer=conference.organizer
@@ -180,6 +214,13 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
         score=review_session.availablescoreoption_set.get(),
         comment="Fine",
         private_comment="Only me",
+    )
+    UserReviewFactory(
+        review_session=review_session,
+        grant=grant,
+        user=UserFactory(),
+        score=None,
+        comment="Someone else",
     )
     admin_graphql_api_client.force_login(reviewer)
 
@@ -195,12 +236,20 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
     assert data["countryType"] == "Europe"
     assert data["departureCountry"] == "France"
     assert data["why"] == "To learn"
+    assert data["formAnswers"] == (
+        [
+            {"label": "Why do you need it?", "value": "My motivation"},
+            {"label": "Diet", "value": "Vegan"},
+        ]
+        if has_form
+        else []
+    )
     assert data["hasSentProposal"] is True
     assert data["previousGrants"] == [
         {"conference": "PyCon 2024", "status": "Approved"}
     ]
     assert data["myVote"]["privateComment"] == "Only me"
-    assert data["votes"][0]["comment"] == "Fine"
+    assert [vote["comment"] for vote in data["votes"]] == ["Fine"]
 
 
 def test_item_of_another_conference_is_not_found(

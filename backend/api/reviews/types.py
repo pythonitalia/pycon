@@ -277,7 +277,8 @@ class ReviewGrant(ReviewItem):
         return cls(
             id=grant.id,
             is_mine=grant.user_id == user.id,
-            votes=votes,
+            # Grant reviews are blind: reviewers never see each other's votes.
+            votes=[vote for vote in votes if vote.is_mine],
             my_vote=my_vote,
             name=grant.name,
             full_name=grant.full_name,

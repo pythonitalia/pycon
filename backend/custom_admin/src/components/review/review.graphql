@@ -1,0 +1,156 @@
+fragment ReviewProposalFields on ReviewProposal {
+  id
+  title {
+    en
+    it
+  }
+  elevatorPitchHtml {
+    en
+    it
+  }
+  abstractHtml {
+    en
+    it
+  }
+  notes
+  tags {
+    id
+    name
+  }
+  type
+  audienceLevel
+  duration
+  languages
+  rankings {
+    tag
+    rank
+    total
+  }
+  websiteUrl
+  adminUrl
+  speaker {
+    id
+    fullName
+    gender
+    country
+    photoUrl
+    bio
+    website
+    twitterHandle
+    instagramHandle
+    mastodonHandle
+    linkedinUrl
+    facebookUrl
+    speakerLevel
+    previousTalkVideo
+    participantAdminUrl
+    grant {
+      status
+      adminUrl
+    }
+    proposalsCount
+    maxProposals
+    otherProposals {
+      id
+      title
+    }
+  }
+}
+
+fragment ReviewGrantFields on ReviewGrant {
+  name
+  fullName
+  nationality
+  ageGroup
+  gender
+  occupation
+  grantType
+  needVisa
+  needAccommodation
+  needsFundsForTravel
+  countryType
+  departureCountry
+  departureCity
+  why
+  pythonUsage
+  beenToOtherEvents
+  communityContribution
+  notes
+  formAnswers {
+    label
+    value
+  }
+  hasSentProposal
+  previousGrants {
+    conference
+    status
+  }
+  adminUrl
+}
+
+fragment ReviewItemFields on ReviewItem {
+  __typename
+  id
+  isMine
+  votes {
+    id
+    reviewerName
+    isMine
+    scoreLabel
+    scoreValue
+    comment
+  }
+  myVote {
+    scoreOptionId
+    comment
+    privateComment
+  }
+  ...ReviewProposalFields
+  ...ReviewGrantFields
+}
+
+query ReviewScreenSession($reviewSessionId: ID!) {
+  reviewSession(reviewSessionId: $reviewSessionId) {
+    id
+    sessionType
+    scoreOptions {
+      id
+      label
+      numericValue
+    }
+    tags {
+      id
+      name
+    }
+  }
+}
+
+query NextItemToReview(
+  $reviewSessionId: ID!
+  $excludeTags: [ID!]!
+  $seen: [ID!]!
+) {
+  nextItemToReview(
+    reviewSessionId: $reviewSessionId
+    excludeTags: $excludeTags
+    seen: $seen
+  )
+}
+
+query ReviewItem($reviewSessionId: ID!, $itemId: ID!) {
+  reviewItem(reviewSessionId: $reviewSessionId, itemId: $itemId) {
+    ...ReviewItemFields
+  }
+}
+
+mutation Vote($input: VoteInput!) {
+  vote(input: $input) {
+    __typename
+    ... on ReviewItem {
+      ...ReviewItemFields
+    }
+    ... on NotFound {
+      message
+    }
+  }
+}

@@ -19,18 +19,15 @@ from django.db.models import (
 from django.db.models.expressions import ExpressionWrapper
 from django.db.models.functions import Cast
 from django.http import HttpRequest
-from django.urls import reverse
 
 from custom_admin.audit import (
     create_addition_admin_log_entry,
     create_change_admin_log_entry,
     create_deletion_admin_log_entry,
 )
-from generic_forms.services import display_answers
 from grants.models import Grant, GrantReimbursement, GrantReimbursementCategory
-from participants.models import Participant
-from reviews.models import AvailableScoreOption, ReviewSession, UserReview
-from submissions.models import Submission, SubmissionTag
+from reviews.models import ReviewSession, UserReview
+from submissions.models import Submission
 
 if TYPE_CHECKING:
     from django.contrib.admin import AdminSite
@@ -53,11 +50,6 @@ class ReviewAdapter(Protocol):
     @property
     def shortlist_template(self) -> str:
         """Template name for the shortlist view."""
-        ...
-
-    @property
-    def review_template(self) -> str:
-        """Template name for the individual review view."""
         ...
 
     def get_shortlist_items_queryset(
@@ -83,17 +75,6 @@ class ReviewAdapter(Protocol):
         review_session: ReviewSession,
     ) -> None:
         """Process and save decisions from the shortlist form."""
-        ...
-
-    def get_review_context(
-        self,
-        request: HttpRequest,
-        review_session: ReviewSession,
-        review_item_id: int,
-        user_review: UserReview | None,
-        admin_site: AdminSite,
-    ) -> dict[str, Any]:
-        """Return template context for the individual item review view."""
         ...
 
     def get_next_to_review_item_id(
@@ -122,10 +103,6 @@ class ProposalsReviewAdapter:
     @property
     def shortlist_template(self) -> str:
         return "proposals-shortlist.html"
-
-    @property
-    def review_template(self) -> str:
-        return "proposal-review.html"
 
     def get_shortlist_items_queryset(
         self,
@@ -236,86 +213,6 @@ class ProposalsReviewAdapter:
             fields=["pending_status"],
         )
 
-    def get_review_context(
-        self,
-        request: HttpRequest,
-        review_session: ReviewSession,
-        review_item_id: int,
-        user_review: UserReview | None,
-        admin_site: AdminSite,
-    ) -> dict[str, Any]:
-        """Return template context for reviewing a single proposal."""
-        proposal = (
-            Submission.objects.for_conference(review_session.conference_id)
-            .annotate(vote_count=_scored_vote_count(review_session.id))
-            .prefetch_related(
-                "rankings",
-                "rankings__tag",
-                Prefetch(
-                    "userreview_set",
-                    queryset=UserReview.objects.prefetch_related(
-                        "user", "score"
-                    ).filter(review_session_id=review_session.id),
-                ),
-            )
-            .get(id=review_item_id)
-        )
-
-        languages = list(proposal.languages.all())
-        speaker = proposal.speaker
-        grant = (
-            Grant.objects.of_user(proposal.speaker_id)
-            .for_conference(proposal.conference_id)
-            .first()
-        )
-        grant_link = (
-            reverse("admin:grants_grant_change", args=(grant.id,)) if grant else ""
-        )
-
-        existing_comment = request.GET.get("comment", "")
-        tags_already_excluded = request.GET.get("exclude", "").split(",")
-
-        used_tags = (
-            Submission.objects.filter(
-                conference_id=proposal.conference_id,
-            )
-            .values_list("tags__id", flat=True)
-            .distinct()
-        )
-
-        tags_to_filter = SubmissionTag.objects.filter(id__in=used_tags).order_by("name")
-
-        return dict(
-            admin_site.each_context(request),
-            proposal=proposal,
-            languages=languages,
-            available_scores=AvailableScoreOption.objects.filter(
-                review_session_id=review_session.id
-            ).order_by("-numeric_value"),
-            proposal_id=review_item_id,
-            review_session_id=review_session.id,
-            user_review=user_review,
-            has_italian_language=any(
-                language for language in languages if language.code == "it"
-            ),
-            has_english_language=any(
-                language for language in languages if language.code == "en"
-            ),
-            speaker=speaker,
-            grant=grant,
-            grant_link=grant_link,
-            participant=Participant.objects.filter(
-                user_id=proposal.speaker_id,
-                conference=proposal.conference,
-            ).first(),
-            tags_to_filter=tags_to_filter,
-            tags_already_excluded=tags_already_excluded,
-            seen=request.GET.get("seen", "").split(","),
-            existing_comment=existing_comment,
-            review_session_repr=str(review_session),
-            title=f"Proposal Review: {proposal.title.localize('en')}",
-        )
-
     def get_next_to_review_item_id(
         self,
         review_session: ReviewSession,
@@ -367,10 +264,6 @@ class GrantsReviewAdapter:
     @property
     def shortlist_template(self) -> str:
         return "grants-shortlist.html"
-
-    @property
-    def review_template(self) -> str:
-        return "grant-review.html"
 
     def get_shortlist_items_queryset(
         self,
@@ -624,56 +517,6 @@ class GrantsReviewAdapter:
                 if grant.internal_notes != new_notes:
                     grant.internal_notes = new_notes
                     grant.save(update_fields=["internal_notes"])
-
-    def get_review_context(
-        self,
-        request: HttpRequest,
-        review_session: ReviewSession,
-        review_item_id: int,
-        user_review: UserReview | None,
-        admin_site: AdminSite,
-    ) -> dict[str, Any]:
-        """Return template context for reviewing a single grant."""
-        private_comment = request.GET.get(
-            "private_comment", user_review.private_comment if user_review else ""
-        )
-        comment = request.GET.get("comment", user_review.comment if user_review else "")
-
-        grant = Grant.objects.select_related("form_answer__form").get(id=review_item_id)
-        previous_grants = Grant.objects.filter(
-            user_id=grant.user_id,
-            conference__organizer_id=grant.conference.organizer_id,
-        ).exclude(conference_id=grant.conference_id)
-
-        return dict(
-            admin_site.each_context(request),
-            grant=grant,
-            grant_answers=(
-                display_answers(grant.form_answer) if grant.form_answer_id else []
-            ),
-            has_sent_proposal=Submission.objects.non_cancelled()
-            .filter(
-                speaker_id=grant.user_id,
-                conference_id=grant.conference_id,
-            )
-            .exists(),
-            previous_grants=previous_grants,
-            available_scores=AvailableScoreOption.objects.filter(
-                review_session_id=review_session.id
-            ).order_by("-numeric_value"),
-            review_session_id=review_session.id,
-            user_review=user_review,
-            private_comment=private_comment,
-            comment=comment,
-            review_session_repr=str(review_session),
-            can_review_items=review_session.can_review_items,
-            seen=request.GET.get("seen", "").split(","),
-            title=f"Grant Review: {grant.user.display_name}",
-            participant=Participant.objects.filter(
-                user_id=grant.user_id,
-                conference=grant.conference,
-            ).first(),
-        )
 
     def get_next_to_review_item_id(
         self,
