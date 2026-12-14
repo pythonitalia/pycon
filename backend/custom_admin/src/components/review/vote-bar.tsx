@@ -7,7 +7,7 @@ import {
   Text,
   TextArea,
 } from "@radix-ui/themes";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReviewItemKind } from "./item-kinds";
 import {
   type ReviewItemFieldsFragment,
@@ -83,10 +83,7 @@ export const VoteBar = ({
   };
 
   return (
-    <Box
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--gray-a5)] px-10 py-3 shadow-lg"
-      style={{ backgroundColor: "var(--color-panel-solid)" }}
-    >
+    <FixedToBottom>
       <Flex direction="column" gap="2">
         <Flex gap="2" wrap="wrap" justify="between" align="center">
           <Flex gap="2" wrap="wrap">
@@ -178,7 +175,35 @@ export const VoteBar = ({
           </Callout.Root>
         )}
       </Flex>
-    </Box>
+    </FixedToBottom>
+  );
+};
+
+const FixedToBottom = ({ children }: { children: React.ReactNode }) => {
+  const barRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) {
+      return;
+    }
+    const observer = new ResizeObserver(() => setHeight(bar.offsetHeight));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <>
+      <div aria-hidden style={{ height }} />
+      <Box
+        ref={barRef}
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--gray-a5)] px-10 py-3 shadow-lg"
+        style={{ backgroundColor: "var(--color-panel-solid)" }}
+      >
+        {children}
+      </Box>
+    </>
   );
 };
 
