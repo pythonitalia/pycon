@@ -1,16 +1,8 @@
-import {
-  Avatar,
-  Button,
-  DataList,
-  Flex,
-  Heading,
-  Link,
-  Separator,
-  Text,
-} from "@radix-ui/themes";
-import { useLayoutEffect, useRef, useState } from "react";
-import { CollapsibleCard } from "./collapsible-card";
-import { SectionLabel } from "./section";
+import { Flex, Link, Separator, Text } from "@radix-ui/themes";
+import { FactList } from "./facts";
+import { PersonCard } from "./person-card";
+import { RelatedList } from "./related-list";
+import { ClampedText } from "./text-section";
 import type { ReviewProposalItem } from "./types";
 import { itemUrl } from "./url-state";
 import { useReviewArgs } from "./use-review-args";
@@ -33,73 +25,15 @@ export const SpeakerCard = ({ speaker }: Props) => {
     ["LinkedIn", speaker.linkedinUrl],
     ["Facebook", speaker.facebookUrl],
   ].filter((social): social is [string, string] => Boolean(social[1]));
-  const details = [speaker.gender, speaker.country].filter(Boolean).join(" · ");
-
-  const facts = (
-    [
-      ["Speaking experience", speaker.speakerLevel],
-      [
-        "Previous talk",
-        speaker.previousTalkVideo && (
-          <Link
-            href={speaker.previousTalkVideo}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Watch video
-          </Link>
-        ),
-      ],
-      [
-        "Grant",
-        speaker.grant ? (
-          <Link href={speaker.grant.adminUrl} target="_blank">
-            {speaker.grant.status}
-          </Link>
-        ) : (
-          "Not requested"
-        ),
-      ],
-    ] as [string, React.ReactNode][]
-  ).filter((fact) => Boolean(fact[1]));
 
   return (
-    <CollapsibleCard
-      summary={
-        <Flex gap="3" align="center" justify="between" width="100%">
-          <Flex gap="3" align="center">
-            <Avatar
-              size="4"
-              radius="full"
-              src={speaker.photoUrl ?? undefined}
-              fallback={speaker.fullName.slice(0, 1)}
-            />
-            <Flex direction="column">
-              <Heading as="h3" size="3">
-                {speaker.fullName}
-              </Heading>
-              {details && (
-                <Text size="1" color="gray">
-                  {details}
-                </Text>
-              )}
-            </Flex>
-          </Flex>
-          {speaker.participantAdminUrl && (
-            <Button asChild size="1" variant="ghost" color="gray">
-              <a
-                href={speaker.participantAdminUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Edit ↗
-              </a>
-            </Button>
-          )}
-        </Flex>
-      }
+    <PersonCard
+      name={speaker.fullName}
+      details={[speaker.gender, speaker.country]}
+      avatar={{ photoUrl: speaker.photoUrl ?? null }}
+      editUrl={speaker.participantAdminUrl}
     >
-      {speaker.bio && <Bio text={speaker.bio} />}
+      {speaker.bio && <ClampedText text={speaker.bio} />}
 
       {(socialLinks.length > 0 || speaker.mastodonHandle) && (
         <Flex gap="3" wrap="wrap" align="center">
@@ -109,7 +43,7 @@ export const SpeakerCard = ({ speaker }: Props) => {
               size="2"
               href={url}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noreferrer"
             >
               {label}
             </Link>
@@ -123,67 +57,52 @@ export const SpeakerCard = ({ speaker }: Props) => {
       )}
 
       <Separator size="4" />
-
-      <DataList.Root size="2">
-        {facts.map(([label, value]) => (
-          <DataList.Item key={label}>
-            <DataList.Label minWidth="140px">{label}</DataList.Label>
-            <DataList.Value>{value}</DataList.Value>
-          </DataList.Item>
-        ))}
-      </DataList.Root>
+      <FactList
+        facts={[
+          ["Speaking experience", speaker.speakerLevel],
+          [
+            "Previous talk",
+            speaker.previousTalkVideo && (
+              <Link
+                href={speaker.previousTalkVideo}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Watch video
+              </Link>
+            ),
+          ],
+          [
+            "Grant",
+            speaker.grant ? (
+              <Link
+                href={speaker.grant.adminUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {speaker.grant.status}
+              </Link>
+            ) : (
+              "Not requested"
+            ),
+          ],
+        ]}
+      />
 
       <Separator size="4" />
-      <Flex direction="column" gap="1">
-        <SectionLabel>
-          Proposals sent ·{" "}
-          {speaker.maxProposals
+      <RelatedList
+        label={`Proposals sent · ${
+          speaker.maxProposals
             ? `${speaker.proposalsCount} of ${speaker.maxProposals}`
-            : speaker.proposalsCount}
-        </SectionLabel>
-        {speaker.otherProposals.map((other) => (
-          <Link key={other.id} size="2" href={itemUrl(startUrl, other.id)}>
-            {other.title}
-          </Link>
-        ))}
-      </Flex>
-    </CollapsibleCard>
-  );
-};
-
-const Bio = ({ text }: { text: string }) => {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
-
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (element && !expanded) {
-      setClamped(element.scrollHeight > element.clientHeight);
-    }
-  }, [expanded]);
-
-  return (
-    <Flex direction="column" align="start" gap="1">
-      <Text
-        ref={ref}
-        as="p"
-        size="2"
-        color="gray"
-        className={`whitespace-pre-wrap ${expanded ? "" : "line-clamp-4"}`}
-      >
-        {text}
-      </Text>
-      {(clamped || expanded) && (
-        <Button
-          size="1"
-          variant="ghost"
-          color="gray"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "Show less" : "Show more"}
-        </Button>
-      )}
-    </Flex>
+            : speaker.proposalsCount
+        }`}
+        items={speaker.otherProposals.map((other) => ({
+          key: other.id,
+          title: other.title,
+          href: itemUrl(startUrl, other.id),
+        }))}
+        empty="No other proposals."
+      />
+    </PersonCard>
   );
 };
