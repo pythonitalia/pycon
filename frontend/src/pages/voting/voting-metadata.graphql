@@ -5,6 +5,7 @@ query VotingMetadata($conference: String!) {
     votingDeadline: deadline(type: "voting") {
       id
       end
+      endsAnywhereOnEarth
     }
 
     topics {

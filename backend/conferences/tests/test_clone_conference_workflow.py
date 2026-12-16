@@ -174,6 +174,27 @@ def test_copies_deadlines_shifted_by_the_new_start_date(source_conference):
     assert deadline.end == datetime(2026, 2, 10, 10, 0, tzinfo=UTC) + shift
 
 
+def test_copies_anywhere_on_earth_deadlines_to_the_end_of_their_day(
+    source_conference: Conference,
+) -> None:
+    DeadlineFactory(
+        conference=source_conference,
+        type=Deadline.TYPES.cfp,
+        start=datetime(2026, 1, 10, 10, 0, tzinfo=UTC),
+        end=datetime(2026, 2, 10, 11, 59, 59, tzinfo=UTC),
+        ends_anywhere_on_earth=True,
+    )
+
+    run_clone(source_conference.code, new_start=NEW_START + timedelta(hours=3))
+
+    deadline = Deadline.objects.get(
+        conference__code="pycon2027", type=Deadline.TYPES.cfp
+    )
+
+    assert deadline.ends_anywhere_on_earth
+    assert deadline.end == datetime(2027, 2, 9, 11, 59, 59, tzinfo=UTC)
+
+
 def test_copies_durations_with_their_submission_types(source_conference):
     submission_type = SubmissionTypeFactory(name="Talk")
     duration = DurationFactory(

@@ -12,6 +12,7 @@ from conferences.tests.factories import (
     KeynoteFactory,
     KeynoteSpeakerFactory,
     ConferenceVoucherFactory,
+    DeadlineFactory,
 )
 from users.tests.factories import UserFactory
 from unittest.mock import call
@@ -1124,3 +1125,59 @@ def test_clone_conference_action_refuses_a_start_after_the_end(
         "Start date cannot be after end"
     ]
     mock_start_workflow.assert_not_called()
+
+
+def _deadline_form_data(
+    conference: Conference, *, end: str, ends_anywhere_on_earth: bool
+) -> dict[str, str | int]:
+    return {
+        "start": "2026-12-01 10:00:00",
+        "end": end,
+        "name_0": "en",
+        "name_1": "it",
+        "type": "cfp",
+        "conference": conference.id,
+        **({"ends_anywhere_on_earth": "on"} if ends_anywhere_on_earth else {}),
+    }
+
+
+@mark.parametrize(
+    "ends_anywhere_on_earth,expected_end",
+    [
+        (True, datetime(2027, 1, 16, 11, 59, 59, tzinfo=UTC)),
+        (False, datetime(2027, 1, 15, 8, 0, tzinfo=UTC)),
+    ],
+)
+def test_deadline_form_ends_anywhere_on_earth_at_the_end_of_the_chosen_day(
+    ends_anywhere_on_earth: bool, expected_end: datetime
+) -> None:
+    form = DeadlineForm(
+        data=_deadline_form_data(
+            ConferenceFactory(),
+            end="2027-01-15 08:00:00",
+            ends_anywhere_on_earth=ends_anywhere_on_earth,
+        )
+    )
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["end"] == expected_end
+
+
+def test_deadline_form_keeps_the_anywhere_on_earth_day_when_saved_again() -> None:
+    deadline = DeadlineFactory(
+        type="cfp",
+        end=datetime(2027, 1, 16, 11, 59, 59, tzinfo=UTC),
+        ends_anywhere_on_earth=True,
+    )
+    shown_end = DeadlineForm(instance=deadline)["end"].value()
+
+    form = DeadlineForm(
+        instance=deadline,
+        data=_deadline_form_data(
+            deadline.conference, end=str(shown_end), ends_anywhere_on_earth=True
+        ),
+    )
+
+    assert str(shown_end) == "2027-01-15 23:59:59"
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["end"] == deadline.end

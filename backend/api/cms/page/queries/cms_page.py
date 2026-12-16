@@ -1,5 +1,6 @@
 from pretix import user_has_admission_ticket
 from api.cms.utils import get_site_by_host
+from api.cms.page.deadline_placeholders import DeadlinePlaceholders
 from api.context import Context
 from cms.components.page.models import GenericPage as GenericPageModel
 
@@ -56,4 +57,8 @@ def cms_page(
     if not translated_page:
         return None
 
-    return GenericPage.from_model(translated_page, can_see_page=can_see_page)
+    return GenericPage.from_model(
+        translated_page,
+        placeholders=DeadlinePlaceholders(hostname=site.hostname, language=language),
+        can_see_page=can_see_page,
+    )
