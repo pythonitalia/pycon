@@ -26,7 +26,8 @@ def test_send_pending_email_task_sends_data_correctly():
         bcc_addresses=["bcc@example.com"],
         from_email="from@example.com",
         body="html body",
-        text_body="text body",
+        email_template__body="<p>Hello {{ name }}</p>",
+        placeholders={"name": "World"},
         subject="subject",
     )
 
@@ -40,7 +41,7 @@ def test_send_pending_email_task_sends_data_correctly():
     assert mail.outbox[0].cc == ["cc@example.com"]
     assert mail.outbox[0].bcc == ["bcc@example.com"]
     assert mail.outbox[0].from_email == "from@example.com"
-    assert mail.outbox[0].body == "text body"
+    assert mail.outbox[0].body == "Hello World"
     assert mail.outbox[0].alternatives == [("html body", "text/html")]
     assert mail.outbox[0].subject == "subject"
 

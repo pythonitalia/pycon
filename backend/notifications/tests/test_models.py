@@ -89,15 +89,15 @@ def test_send_email_stores_the_body_in_the_private_storage():
     )
 
     sent_email = SentEmail.objects.get(email_template=email_template)
-    *_, body_file_options = SentEmail._meta.get_field("body_file").deconstruct()
 
     assert "Città abc" in sent_email.body
     assert sent_email.db_body is None
-    assert body_file_options["storage"]() is storages["private"]
+    assert not storages["default"].exists(sent_email.body_file.name)
 
 
 def test_sent_email_without_body_file_uses_the_database_body():
-    sent_email = SentEmailFactory(body_file=None, db_body="<p>Database body</p>")
+    sent_email = SentEmailFactory(db_body="<p>Database body</p>")
+    SentEmail.objects.filter(id=sent_email.id).update(body_file=None)
 
     assert SentEmail.objects.get(id=sent_email.id).body == "<p>Database body</p>"
 

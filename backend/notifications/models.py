@@ -277,7 +277,6 @@ class EmailTemplate(TimeStampedModel):
             subject=processed_email_template.subject,
             preview_text=processed_email_template.preview_text,
             body=processed_email_template.html_body,
-            text_body=processed_email_template.text_body,
             reply_to=self.reply_to,
             cc_addresses=self.cc_addresses,
             bcc_addresses=self.bcc_addresses,
@@ -400,11 +399,10 @@ class SentEmail(TimeStampedModel):
         null=True,
         blank=True,
     )
-    # Holds the body of the emails that have no body_file.
+    # Read only for the emails that have no body_file.
     db_body = models.TextField(
         _("database body"), db_column="body", null=True, blank=True
     )
-    text_body = models.TextField(_("text body"))
     preview_text = models.TextField(_("preview text"), blank=True)
 
     from_email = models.EmailField(_("from email"))
@@ -427,6 +425,10 @@ class SentEmail(TimeStampedModel):
     @body.setter
     def body(self, value: str):
         self.body_file = ContentFile(value.encode("utf-8"), name="body.html")
+
+    @property
+    def text_body(self) -> str:
+        return self.email_template.render(placeholders=self.placeholders).text_body
 
     @property
     def is_pending(self):
