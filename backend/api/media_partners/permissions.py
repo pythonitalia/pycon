@@ -3,6 +3,7 @@ from api.permissions import IsStaffPermission
 
 class CanEditMediaPartners(IsStaffPermission):
     message = "Cannot edit media partners"
+    permission = "media_partners.change_mediapartnership"
 
     def has_permission(self, source, info, **kwargs):
         if not super().has_permission(source, info, **kwargs):
@@ -25,4 +26,9 @@ class CanEditMediaPartners(IsStaffPermission):
             return False
 
         user = info.context.request.user
-        return user.has_perm("media_partners.change_mediapartnership", conference)
+        return user.has_perm(self.permission, conference)
+
+
+class CanAddMediaPartners(CanEditMediaPartners):
+    message = "Cannot add media partners"
+    permission = "media_partners.add_mediapartnership"

@@ -1,26 +1,42 @@
 from typing import Annotated, Union
 
 import strawberry
+from django.db.models.functions import Lower
 from strawberry.tools import create_type
 
 from api.context import Info
-from api.media_partners.permissions import CanEditMediaPartners
+from api.media_partners.permissions import CanAddMediaPartners, CanEditMediaPartners
 from api.media_partners.types import (
+    AddMediaPartnershipError,
     MediaPartnershipBoard,
     MediaPartnershipStatus,
     MediaPartnershipStatusColumn,
     MoveMediaPartnershipError,
 )
+from conferences import models as conference_models
 from media_partners import models
-from media_partners.board import move_partnership
+from media_partners.board import CannotAddPartnership, add_partnership, move_partnership
 
 
-def _board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
+def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
+    conference = conference_models.Conference.objects.get(id=conference_id)
+    can_add = info.context.request.user.has_perm(
+        "media_partners.add_mediapartnership", conference
+    )
     partnerships = (
         models.MediaPartnership.objects.for_conference(conference_id)
         .select_related("community__language", "assignee")
         .order_by("position", "id")
     )
+    communities = models.Community.objects.none()
+    if can_add:
+        communities = (
+            models.Community.objects.filter(is_active=True)
+            .exclude(partnerships__conference_id=conference_id)
+            .select_related("language")
+            .with_last_edition()
+            .order_by(Lower("name"))
+        )
     return MediaPartnershipBoard(
         statuses=[
             MediaPartnershipStatusColumn(
@@ -29,12 +45,16 @@ def _board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
             for value, label in models.MediaPartnership.Status.choices
         ],
         partnerships=list(partnerships),
+        communities=list(communities),
+        can_add_partnerships=can_add,
     )
 
 
 @strawberry.field(permission_classes=[CanEditMediaPartners])
-def media_partnership_board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
-    return _board(conference_id)
+def media_partnership_board(
+    info: Info, conference_id: strawberry.ID
+) -> MediaPartnershipBoard:
+    return _board(info, conference_id)
 
 
 @strawberry.input
@@ -82,8 +102,49 @@ def move_media_partnership(
     except models.InvalidStatusTransition as e:
         return MoveMediaPartnershipError(message=str(e))
 
-    return _board(input.conference_id)
+    return _board(info, input.conference_id)
+
+
+@strawberry.input
+class AddMediaPartnershipInput:
+    conference_id: strawberry.ID
+    community_id: strawberry.ID
+    position: int
+
+
+AddMediaPartnershipResult = Annotated[
+    Union[MediaPartnershipBoard, AddMediaPartnershipError],
+    strawberry.union(name="AddMediaPartnershipResult"),
+]
+
+
+@strawberry.mutation(permission_classes=[CanAddMediaPartners])
+def add_media_partnership(
+    info: Info, input: AddMediaPartnershipInput
+) -> AddMediaPartnershipResult:
+    community_id = str(input.community_id)
+    community = (
+        models.Community.objects.filter(id=community_id).first()
+        if community_id.isascii() and community_id.isdigit()
+        else None
+    )
+    if community is None:
+        return AddMediaPartnershipError(message="This community does not exist.")
+
+    try:
+        add_partnership(
+            conference=conference_models.Conference.objects.get(id=input.conference_id),
+            community=community,
+            position=input.position,
+            added_by=info.context.request.user,
+        )
+    except CannotAddPartnership as e:
+        return AddMediaPartnershipError(message=str(e))
+
+    return _board(info, input.conference_id)
 
 
 MediaPartnersQuery = create_type("MediaPartnersQuery", [media_partnership_board])
-MediaPartnersMutation = create_type("MediaPartnersMutation", [move_media_partnership])
+MediaPartnersMutation = create_type(
+    "MediaPartnersMutation", [move_media_partnership, add_media_partnership]
+)
