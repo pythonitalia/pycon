@@ -1,8 +1,8 @@
-import { Flex, Link, Separator, Text } from "@radix-ui/themes";
+import { Link, Separator } from "@radix-ui/themes";
 import { FactList } from "./facts";
+import { ParticipantProfile } from "./participant-profile";
 import { PersonCard } from "./person-card";
 import { RelatedList } from "./related-list";
-import { ClampedText } from "./text-section";
 import type { ReviewProposalItem } from "./types";
 import { itemUrl } from "./url-state";
 import { useReviewArgs } from "./use-review-args";
@@ -11,49 +11,16 @@ type Props = { speaker: ReviewProposalItem["speaker"] };
 
 export const SpeakerCard = ({ speaker }: Props) => {
   const { startUrl } = useReviewArgs();
-  const socialLinks = [
-    ["Website", speaker.website],
-    [
-      "Twitter",
-      speaker.twitterHandle && `https://twitter.com/${speaker.twitterHandle}`,
-    ],
-    [
-      "Instagram",
-      speaker.instagramHandle &&
-        `https://instagram.com/${speaker.instagramHandle}`,
-    ],
-    ["LinkedIn", speaker.linkedinUrl],
-    ["Facebook", speaker.facebookUrl],
-  ].filter((social): social is [string, string] => Boolean(social[1]));
 
   return (
     <PersonCard
       name={speaker.fullName}
       details={[speaker.gender, speaker.country]}
-      avatar={{ photoUrl: speaker.photoUrl ?? null }}
-      editUrl={speaker.participantAdminUrl}
+      avatar={{ photoUrl: speaker.participant?.photoUrl ?? null }}
+      editUrl={speaker.participant?.adminUrl}
     >
-      {speaker.bio && <ClampedText text={speaker.bio} />}
-
-      {(socialLinks.length > 0 || speaker.mastodonHandle) && (
-        <Flex gap="3" wrap="wrap" align="center">
-          {socialLinks.map(([label, url]) => (
-            <Link
-              key={label}
-              size="2"
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {label}
-            </Link>
-          ))}
-          {speaker.mastodonHandle && (
-            <Text size="2" color="gray">
-              Mastodon: {speaker.mastodonHandle}
-            </Text>
-          )}
-        </Flex>
+      {speaker.participant && (
+        <ParticipantProfile participant={speaker.participant} />
       )}
 
       <Separator size="4" />
