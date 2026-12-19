@@ -1,6 +1,6 @@
 from django.apps import apps
 from django.db import models
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import F, OuterRef, Prefetch, Subquery
 
 from conferences.querysets import ConferenceQuerySetMixin
 from media_partners.names import name_key
@@ -12,6 +12,24 @@ def newest_first(prefix=""):
 
 
 class CommunityQuerySet(models.QuerySet):
+    def addable_to(self, conference_id):
+        return self.filter(is_active=True).exclude(
+            partnerships__conference_id=conference_id
+        )
+
+    def with_editions(self):
+        MediaPartnership = apps.get_model("media_partners", "MediaPartnership")
+        # Sets community.newest_editions: its partnerships, newest conference first.
+        return self.prefetch_related(
+            Prefetch(
+                "partnerships",
+                queryset=MediaPartnership.objects.select_related("conference").order_by(
+                    *newest_first("conference__")
+                ),
+                to_attr="newest_editions",
+            )
+        )
+
     def with_last_edition(self):
         MediaPartnership = apps.get_model("media_partners", "MediaPartnership")
         last = MediaPartnership.objects.filter(community=OuterRef("pk")).order_by(

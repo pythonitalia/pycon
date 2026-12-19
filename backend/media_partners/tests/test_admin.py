@@ -261,6 +261,7 @@ def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_use
     mock_messages = mocker.patch("media_partners.admin.messages")
     conference = ConferenceFactory(code="pycon2027")
     new = CommunityFactory()
+    waiting = MediaPartnershipFactory(conference=conference, position=0)
     already_in = MediaPartnershipFactory(conference=conference, status=Status.ACCEPTED)
     CommunityFactory(is_active=False)
     request = rf.post("/", {"apply": "1", "conference": conference.pk})
@@ -268,14 +269,17 @@ def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_use
 
     add_to_conference(CommunityAdmin(Community, site), request, Community.objects.all())
 
-    assert set(MediaPartnership.objects.values_list("community", "status")) == {
-        (new.id, Status.TO_CONTACT),
-        (already_in.community_id, Status.ACCEPTED),
+    assert set(
+        MediaPartnership.objects.values_list("community", "status", "position")
+    ) == {
+        (waiting.community_id, Status.TO_CONTACT, 0),
+        (new.id, Status.TO_CONTACT, 1),
+        (already_in.community_id, Status.ACCEPTED, 0),
     }
     assert LogEntry.objects.get().user == admin_user
     mock_messages.success.assert_called_once_with(
         request,
-        "Added 1 community to pycon2027. Skipped: 1 already in it, 1 inactive.",
+        "Added 1 community to pycon2027. Skipped: 2 already in it, 1 inactive.",
     )
 
 

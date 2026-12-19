@@ -11,6 +11,14 @@ class CannotAddPartnership(Exception):
     pass
 
 
+class CommunityNotActive(CannotAddPartnership):
+    pass
+
+
+class AlreadyInConference(CannotAddPartnership):
+    pass
+
+
 def move_partnership(
     partnership: MediaPartnership,
     *,
@@ -44,18 +52,18 @@ def add_partnership(
     *,
     conference: Conference,
     community: Community,
-    position: int,
     added_by: User,
+    position: int | None = None,
 ) -> MediaPartnership:
     if not community.is_active:
-        raise CannotAddPartnership(f"{community} is not active.")
+        raise CommunityNotActive(f"{community} is not active.")
 
     with transaction.atomic():
         _lock_board(conference.id)
         if MediaPartnership.objects.filter(
             conference=conference, community=community
         ).exists():
-            raise CannotAddPartnership(f"{community} is already in {conference.code}.")
+            raise AlreadyInConference(f"{community} is already in {conference.code}.")
 
         partnership = MediaPartnership.objects.create(
             conference=conference, community=community
@@ -81,7 +89,10 @@ def _lock_board(conference_id: int) -> None:
 
 
 def _place(
-    partnership: MediaPartnership, *, status: MediaPartnershipStatus, position: int
+    partnership: MediaPartnership,
+    *,
+    status: MediaPartnershipStatus,
+    position: int | None,
 ) -> None:
     column = list(
         MediaPartnership.objects.filter(
@@ -90,6 +101,8 @@ def _place(
         .exclude(pk=partnership.pk)
         .order_by("position", "id")
     )
+    if position is None:
+        position = len(column)
     column.insert(max(0, min(position, len(column))), partnership)
     now = timezone.now()
     moved = []
