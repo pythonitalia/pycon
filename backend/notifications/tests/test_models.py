@@ -1,4 +1,3 @@
-from django.core.files.storage import storages
 from django.utils import timezone
 import pytest
 from users.tests.factories import UserFactory
@@ -92,7 +91,7 @@ def test_send_email_stores_the_body_in_the_private_storage():
 
     assert "Città abc" in sent_email.body
     assert sent_email.db_body is None
-    assert not storages["default"].exists(sent_email.body_file.name)
+    assert sent_email.body_file.url.startswith("/private-media/")
 
 
 def test_sent_email_without_body_file_uses_the_database_body():

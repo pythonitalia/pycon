@@ -30,6 +30,7 @@ STORAGES = {
     },
     "private": {
         "BACKEND": "pycon.storages.CustomInMemoryStorage",
+        "OPTIONS": {"base_url": "/private-media/"},
     },
     "localstorage": {
         "BACKEND": "pycon.storages.CustomInMemoryStorage",
