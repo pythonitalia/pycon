@@ -92,8 +92,12 @@ class MediaPartnershipBoard:
     statuses: list[MediaPartnershipStatusColumn]
     partnerships: list[MediaPartnership]
     communities: list[MediaPartnershipBoardCommunity] = strawberry.field(
-        description="Active communities that are not yet in this conference."
+        description=(
+            "Active communities that are not yet in this conference. "
+            "Empty when the viewer cannot add partnerships."
+        )
     )
+    can_add_partnerships: bool
 
 
 @strawberry.type

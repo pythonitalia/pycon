@@ -750,8 +750,11 @@ type MediaPartnershipBoard {
   statuses: [MediaPartnershipStatusColumn!]!
   partnerships: [MediaPartnership!]!
 
-  """Active communities that are not yet in this conference."""
+  """
+  Active communities that are not yet in this conference. Empty when the viewer cannot add partnerships.
+  """
   communities: [MediaPartnershipBoardCommunity!]!
+  canAddPartnerships: Boolean!
 }
 
 type MediaPartnershipBoardCommunity {
