@@ -56,7 +56,7 @@ export const PartnershipCard = ({
       ref={(node) => {
         dropRef(node);
       }}
-      className={clsx("pt-2 first:pt-0 border-t-2 border-transparent", {
+      className={clsx("pt-2 border-t-2 border-transparent", {
         "border-[var(--accent-9)]": isOver,
       })}
     >

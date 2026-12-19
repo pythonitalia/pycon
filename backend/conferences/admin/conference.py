@@ -274,8 +274,6 @@ class ConferenceAdmin(
 
     @admin.display(description="Media partners")
     def media_partners_board_link(self, obj):
-        if not obj.pk:
-            return "Save the conference first to access the media partners board."
         url = reverse("admin:media-partners-board", kwargs={"conference_id": obj.pk})
         return format_html(
             '<a href="{}" class="button">Open Media Partners Board</a>', url

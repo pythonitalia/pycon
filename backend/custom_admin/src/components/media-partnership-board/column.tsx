@@ -74,7 +74,7 @@ export const Column = ({ status, label, partnerships, onMove }: Props) => {
         },
       )}
     >
-      <Flex align="center" justify="between" mb="2" px="1">
+      <Flex align="center" justify="between" px="1">
         <Text size="2" weight="bold">
           {label}
         </Text>

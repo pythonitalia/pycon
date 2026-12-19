@@ -1190,10 +1190,8 @@ def test_media_partners_board_link():
     conference = ConferenceFactory()
 
     link = admin.media_partners_board_link(conference)
-    unsaved = admin.media_partners_board_link(Conference())
 
     assert reverse("admin:media-partners-board", args=[conference.id]) in link
-    assert unsaved == "Save the conference first to access the media partners board."
 
 
 def test_media_partners_board_link_needs_permission_on_the_conference(rf, admin_user):

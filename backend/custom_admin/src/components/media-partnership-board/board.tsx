@@ -53,6 +53,10 @@ export const Board = () => {
     status: MediaPartnershipStatus,
     position: number,
   ) => {
+    if (isMoving) {
+      return;
+    }
+
     setMoveError(null);
     try {
       const result = await movePartnership({
