@@ -52,7 +52,7 @@ class AddToConferenceForm(forms.Form):
 
 
 @admin.action(
-    description="Add to a conference as to contact", permissions=["add_partnership"]
+    description='Add to a conference as "To contact"', permissions=["add_partnership"]
 )
 def add_to_conference(modeladmin, request, queryset):
     form = AddToConferenceForm(request.POST if request.POST.get("apply") else None)
@@ -91,10 +91,14 @@ def add_to_conference(modeladmin, request, queryset):
 
     messages.success(
         request,
-        f"Added {added} communities to {conference.code}. Skipped {already_in} "
-        f"already in it and {not_to_contact} marked as not to contact.",
+        f"Added {_communities(added)} to {conference.code}. Skipped "
+        f"{already_in} already in it and {not_to_contact} marked as not to contact.",
     )
     return None
+
+
+def _communities(count):
+    return f"{count} community" if count == 1 else f"{count} communities"
 
 
 @admin.register(Community)

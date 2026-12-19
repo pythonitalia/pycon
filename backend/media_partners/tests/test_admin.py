@@ -4,6 +4,7 @@ import pytest
 from django.contrib.admin import site
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
+from django.template.response import TemplateResponse
 from django.urls import reverse
 
 from conferences.tests.factories import ConferenceFactory
@@ -188,6 +189,38 @@ def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_use
     assert LogEntry.objects.get().user == admin_user
     mock_messages.success.assert_called_once_with(
         request,
-        "Added 1 communities to pycon2027. Skipped 1 already in it "
+        "Added 1 community to pycon2027. Skipped 1 already in it "
         "and 1 marked as not to contact.",
     )
+
+
+@pytest.mark.parametrize("data", [{}, {"apply": "1"}])
+def test_add_to_conference_asks_for_the_conference_first(rf, admin_user, data):
+    CommunityFactory()
+    request = rf.post("/", data)
+    request.user = admin_user
+
+    response = add_to_conference(
+        CommunityAdmin(Community, site), request, Community.objects.all()
+    )
+
+    assert isinstance(response, TemplateResponse)
+    assert not MediaPartnership.objects.exists()
+
+
+def test_add_to_conference_needs_permission_to_add_partnerships(rf):
+    model_admin = CommunityAdmin(Community, site)
+
+    def actions_for(*codenames):
+        user = UserFactory(is_staff=True)
+        user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="media_partners", codename__in=codenames
+            )
+        )
+        request = rf.get("/")
+        request.user = user
+        return set(model_admin.get_actions(request))
+
+    assert "add_to_conference" in actions_for("view_community", "add_mediapartnership")
+    assert "add_to_conference" not in actions_for("view_community", "change_community")
