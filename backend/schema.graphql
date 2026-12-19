@@ -723,6 +723,27 @@ type MediaPartner {
   image: String!
 }
 
+type MediaPartnership {
+  id: ID!
+  status: String!
+  position: Int!
+  notes: String!
+  communityName: String!
+  languageCode: String!
+  assigneeName: String!
+  allowedStatuses: [String!]!
+}
+
+type MediaPartnershipBoard {
+  statuses: [MediaPartnershipStatusColumn!]!
+  partnerships: [MediaPartnership!]!
+}
+
+type MediaPartnershipStatusColumn {
+  value: String!
+  label: String!
+}
+
 type Menu {
   title(language: String = null): String!
   links: [MenuLink!]!
@@ -732,6 +753,13 @@ type MenuLink {
   href(language: String = null): String!
   title(language: String = null): String!
   isPrimary: Boolean!
+}
+
+input MoveMediaPartnershipInput {
+  conferenceId: ID!
+  id: ID!
+  status: String!
+  position: Int!
 }
 
 input MultiLingualInput {
@@ -780,6 +808,7 @@ type Mutation {
   sendSponsorLead(input: SendSponsorLeadInput!): SendSponsorLeadOutput!
   updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
+  moveMediaPartnership(input: MoveMediaPartnershipInput!): MediaPartnership!
 }
 
 type NewsArticle {
@@ -972,6 +1001,7 @@ type Query {
   newsArticle(hostname: String!, slug: String!, language: String!): NewsArticle
   pagePreview(contentType: String!, token: String!): GenericPagePreviewNewsArticlePreview
   invitationLetterDocument(id: ID!): InvitationLetterDocument
+  mediaPartnershipBoard(conferenceId: ID!): MediaPartnershipBoard!
 }
 
 type Question {

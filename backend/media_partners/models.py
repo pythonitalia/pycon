@@ -203,6 +203,11 @@ class MediaPartnership(TimeStampedModel):
         help_text=_("Leave empty to use the community website."),
     )
     notes = models.TextField(_("notes"), blank=True)
+    position = models.PositiveIntegerField(
+        _("position"),
+        default=0,
+        help_text=_("Order within its status column on the board."),
+    )
 
     objects = MediaPartnershipQuerySet().as_manager()
     status_tracker = FieldTracker(fields=["status"])

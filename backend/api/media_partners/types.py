@@ -24,3 +24,43 @@ class MediaPartner:
             return ""
 
         return info.context.request.build_absolute_uri(logo.url)
+
+
+@strawberry.type
+class MediaPartnershipStatusColumn:
+    value: str
+    label: str
+
+
+@strawberry_django.type(models.MediaPartnership)
+class MediaPartnership:
+    id: strawberry.auto
+    status: str
+    position: strawberry.auto
+    notes: strawberry.auto
+
+    @strawberry_django.field(only=["community__name"])
+    def community_name(self) -> str:
+        return self.community.name
+
+    @strawberry_django.field(only=["community__language__code"])
+    def language_code(self) -> str:
+        language = self.community.language
+        return language.code if language else ""
+
+    @strawberry_django.field(only=["assignee__full_name", "assignee__email"])
+    def assignee_name(self) -> str:
+        if self.assignee is None:
+            return ""
+
+        return self.assignee.full_name or self.assignee.email
+
+    @strawberry.field
+    def allowed_statuses(self) -> list[str]:
+        return sorted(self.ALLOWED_TRANSITIONS[self.status])
+
+
+@strawberry.type
+class MediaPartnershipBoard:
+    statuses: list[MediaPartnershipStatusColumn]
+    partnerships: list[MediaPartnership]
