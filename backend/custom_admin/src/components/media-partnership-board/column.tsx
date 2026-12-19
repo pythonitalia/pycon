@@ -3,12 +3,14 @@ import clsx from "clsx";
 import { useDrop } from "react-dnd";
 
 import type { MediaPartnershipStatus } from "../../types";
+import { PartnershipCard } from "./card";
 import {
-  type DraggedPartnership,
-  PARTNERSHIP_ITEM_TYPE,
+  BOARD_ITEM_TYPES,
+  type BoardCommunity,
+  type DraggedItem,
   type Partnership,
-  PartnershipCard,
-} from "./card";
+  canDropIn,
+} from "./drag-items";
 
 type Props = {
   status: MediaPartnershipStatus;
@@ -19,46 +21,66 @@ type Props = {
     status: MediaPartnershipStatus,
     position: number,
   ) => void;
+  onAdd: (community: BoardCommunity, position: number) => void;
 };
 
-export const Column = ({ status, label, partnerships, onMove }: Props) => {
-  const without = (dragged: Partnership) =>
-    partnerships.filter((partnership) => partnership.id !== dragged.id);
+export const Column = ({
+  status,
+  label,
+  partnerships,
+  onMove,
+  onAdd,
+}: Props) => {
+  // Positions count the cards the item lands among, so a card that moves
+  // inside its own column is left out.
+  const others = (item: DraggedItem) =>
+    "partnership" in item
+      ? partnerships.filter(
+          (partnership) => partnership.id !== item.partnership.id,
+        )
+      : partnerships;
 
-  const dropBefore = (dragged: Partnership, target: Partnership) => {
-    if (dragged.id === target.id) {
+  const place = (item: DraggedItem, position: number) => {
+    if ("partnership" in item) {
+      onMove(item.partnership, status, position);
+    } else {
+      onAdd(item.community, position);
+    }
+  };
+
+  const dropBefore = (item: DraggedItem, target: Partnership) => {
+    if ("partnership" in item && item.partnership.id === target.id) {
       return;
     }
 
-    const position = without(dragged).findIndex(
-      (partnership) => partnership.id === target.id,
+    place(
+      item,
+      others(item).findIndex((partnership) => partnership.id === target.id),
     );
-    onMove(dragged, status, position);
   };
 
   const [{ isDragging, isOver, canDrop }, dropRef] = useDrop<
-    DraggedPartnership,
+    DraggedItem,
     void,
     { isDragging: boolean; isOver: boolean; canDrop: boolean }
   >(
     () => ({
-      accept: PARTNERSHIP_ITEM_TYPE,
-      canDrop: ({ partnership }) =>
-        partnership.allowedStatuses.includes(status),
-      drop: ({ partnership }, monitor) => {
+      accept: BOARD_ITEM_TYPES,
+      canDrop: (item) => canDropIn(status, item),
+      drop: (item, monitor) => {
         if (monitor.didDrop()) {
           return;
         }
 
-        onMove(partnership, status, without(partnership).length);
+        place(item, others(item).length);
       },
       collect: (monitor) => ({
-        isDragging: monitor.getItemType() === PARTNERSHIP_ITEM_TYPE,
+        isDragging: BOARD_ITEM_TYPES.includes(String(monitor.getItemType())),
         isOver: monitor.isOver({ shallow: true }),
         canDrop: monitor.canDrop(),
       }),
     }),
-    [status, partnerships, onMove],
+    [status, partnerships, onMove, onAdd],
   );
 
   return (

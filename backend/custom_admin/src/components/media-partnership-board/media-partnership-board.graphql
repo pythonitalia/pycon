@@ -12,6 +12,14 @@ fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
     assigneeName
     allowedStatuses
   }
+  communities {
+    id
+    name
+    languageCode
+    lastConferenceCode
+    lastStatus
+  }
+  canAddPartnerships
 }
 
 query MediaPartnershipBoard($conferenceId: ID!) {
