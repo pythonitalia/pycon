@@ -1,0 +1,320 @@
+import pytest
+from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Permission
+
+from conferences.tests.factories import ConferenceFactory
+from languages.models import Language
+from media_partners.board import move_partnership
+from media_partners.models import MediaPartnership
+from media_partners.tests.factories import CommunityFactory, MediaPartnershipFactory
+from users.tests.factories import UserFactory
+
+pytestmark = pytest.mark.django_db
+
+Status = MediaPartnership.Status
+
+BOARD_QUERY = """query Board($conferenceId: ID!) {
+    mediaPartnershipBoard(conferenceId: $conferenceId) {
+        statuses { value label }
+        partnerships {
+            id
+            status
+            position
+            communityName
+            languageCode
+            assigneeName
+            allowedStatuses
+        }
+    }
+}"""
+
+MOVE_MUTATION = """mutation Move($input: MoveMediaPartnershipInput!) {
+    moveMediaPartnership(input: $input) {
+        __typename
+        ... on MediaPartnershipBoard { partnerships { communityName status } }
+        ... on MoveMediaPartnershipError { message }
+    }
+}"""
+
+
+def _move(client, partnership, status, position, conference_id=None):
+    return client.query(
+        MOVE_MUTATION,
+        variables={
+            "input": {
+                "conferenceId": conference_id or partnership.conference_id,
+                "id": partnership.id,
+                "status": status,
+                "position": position,
+            }
+        },
+    )
+
+
+def _column(conference, status):
+    return list(
+        MediaPartnership.objects.filter(conference=conference, status=status)
+        .order_by("position")
+        .values_list("community__name", flat=True)
+    )
+
+
+def test_board_lists_the_partnerships_of_the_conference(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    partnership = MediaPartnershipFactory(
+        conference=conference,
+        community=CommunityFactory(
+            name="PyBari", language=Language.objects.get(code="it")
+        ),
+        assignee=UserFactory(full_name="Ada Lovelace", is_staff=True),
+        status=Status.CONTACTED,
+    )
+    unassigned = MediaPartnershipFactory(
+        conference=conference,
+        community=CommunityFactory(name="GrUSP", language=None),
+        status=Status.FOLLOW_UP_SENT,
+        position=1,
+    )
+    MediaPartnershipFactory()
+
+    resp = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": conference.id}
+    )
+
+    assert not resp.get("errors")
+    board = resp["data"]["mediaPartnershipBoard"]
+    assert board["statuses"][0] == {"value": "TO_CONTACT", "label": "To contact"}
+    assert board["partnerships"] == [
+        {
+            "id": str(partnership.id),
+            "status": "CONTACTED",
+            "position": 0,
+            "communityName": "PyBari",
+            "languageCode": "it",
+            "assigneeName": "Ada Lovelace",
+            "allowedStatuses": [
+                "ACCEPTED",
+                "CONTACTED",
+                "DECLINED",
+                "NO_REPLY",
+                "TO_CONTACT",
+            ],
+        },
+        {
+            "id": str(unassigned.id),
+            "status": "FOLLOW_UP_SENT",
+            "position": 1,
+            "communityName": "GrUSP",
+            "languageCode": "",
+            "assigneeName": "",
+            "allowedStatuses": ["FOLLOW_UP_SENT"],
+        },
+    ]
+
+
+@pytest.mark.parametrize("conference_id", ["abc", "²", "999999"])
+def test_board_of_a_conference_that_does_not_exist_is_denied(
+    admin_graphql_api_client, admin_superuser, conference_id
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+
+    board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": conference_id}
+    )
+
+    assert board["errors"][0]["message"] == "Cannot edit media partners"
+
+
+@pytest.mark.parametrize("is_staff", [True, False])
+def test_board_needs_permission_to_change_media_partnerships(
+    admin_graphql_api_client, is_staff
+):
+    admin_graphql_api_client.force_login(UserFactory(is_staff=is_staff))
+    partnership = MediaPartnershipFactory()
+
+    board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": partnership.conference_id}
+    )
+    move = _move(admin_graphql_api_client, partnership, "CONTACTED", 0)
+
+    assert board["errors"][0]["message"] == "Cannot edit media partners"
+    assert move["errors"][0]["message"] == "Cannot edit media partners"
+    partnership.refresh_from_db()
+    assert partnership.status == Status.TO_CONTACT
+
+
+def test_board_is_limited_to_the_conferences_the_user_administers(
+    admin_graphql_api_client, admin_user
+):
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    own = MediaPartnershipFactory()
+    other = MediaPartnershipFactory()
+    admin_user.admin_conferences.add(own.conference_id)
+    admin_graphql_api_client.force_login(admin_user)
+
+    own_board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": own.conference_id}
+    )
+    own_move = _move(admin_graphql_api_client, own, "CONTACTED", 0)
+    other_board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": other.conference_id}
+    )
+    other_move = _move(admin_graphql_api_client, other, "CONTACTED", 0)
+
+    assert not own_board.get("errors")
+    assert not own_move.get("errors")
+    assert other_board["errors"][0]["message"] == "Cannot edit media partners"
+    assert other_move["errors"][0]["message"] == "Cannot edit media partners"
+    other.refresh_from_db()
+    assert other.status == Status.TO_CONTACT
+
+
+def test_moving_a_card_changes_status_and_order(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    for position, name in enumerate(["GrUSP", "PyRoma"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            status=Status.CONTACTED,
+            position=position,
+        )
+    pybari = MediaPartnershipFactory(
+        conference=conference, community=CommunityFactory(name="PyBari")
+    )
+
+    resp = _move(admin_graphql_api_client, pybari, "CONTACTED", 1)
+
+    assert not resp.get("errors")
+    assert resp["data"]["moveMediaPartnership"]["partnerships"] == [
+        {"communityName": name, "status": "CONTACTED"}
+        for name in ["GrUSP", "PyBari", "PyRoma"]
+    ]
+    assert _column(conference, Status.CONTACTED) == ["GrUSP", "PyBari", "PyRoma"]
+    assert _column(conference, Status.TO_CONTACT) == []
+    assert LogEntry.objects.get().object_id == str(pybari.id)
+    pyroma = MediaPartnership.objects.get(community__name="PyRoma")
+
+    _move(admin_graphql_api_client, pybari, "CONTACTED", 0)
+
+    assert _column(conference, Status.CONTACTED) == ["PyBari", "GrUSP", "PyRoma"]
+    assert MediaPartnership.objects.get(pk=pyroma.pk).modified == pyroma.modified
+
+
+@pytest.mark.parametrize(
+    ("position", "order"),
+    [(-1, ["PyBari", "GrUSP", "PyRoma"]), (99, ["GrUSP", "PyRoma", "PyBari"])],
+)
+def test_a_position_out_of_range_goes_to_the_nearest_end(
+    admin_graphql_api_client, admin_superuser, position, order
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    for index, name in enumerate(["GrUSP", "PyRoma", "PyBari"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            position=index,
+        )
+    pybari = MediaPartnership.objects.get(community__name="PyBari")
+
+    _move(admin_graphql_api_client, pybari, "TO_CONTACT", position)
+
+    assert _column(conference, Status.TO_CONTACT) == order
+
+
+def test_a_refused_move_is_an_error_and_changes_nothing(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    partnership = MediaPartnershipFactory(position=3)
+    other_conference = ConferenceFactory()
+
+    not_allowed = _move(admin_graphql_api_client, partnership, "PUBLISHED", 0)
+    other_conference_move = _move(
+        admin_graphql_api_client,
+        partnership,
+        "CONTACTED",
+        0,
+        conference_id=other_conference.id,
+    )
+    malformed_ids = [
+        admin_graphql_api_client.query(
+            MOVE_MUTATION,
+            variables={
+                "input": {
+                    "conferenceId": partnership.conference_id,
+                    "id": malformed_id,
+                    "status": "CONTACTED",
+                    "position": 0,
+                }
+            },
+        )
+        for malformed_id in ["abc", "²"]
+    ]
+
+    assert not_allowed["data"]["moveMediaPartnership"] == {
+        "__typename": "MoveMediaPartnershipError",
+        "message": f"{partnership} cannot go from To contact to "
+        "Published on the website",
+    }
+    not_found = {
+        "__typename": "MoveMediaPartnershipError",
+        "message": "This media partnership is not in this conference.",
+    }
+    assert other_conference_move["data"]["moveMediaPartnership"] == not_found
+    assert [resp["data"]["moveMediaPartnership"] for resp in malformed_ids] == [
+        not_found,
+        not_found,
+    ]
+    partnership.refresh_from_db()
+    assert partnership.status == Status.TO_CONTACT
+    assert partnership.position == 3
+
+
+def test_a_partnership_deleted_during_the_move_is_not_found(
+    admin_graphql_api_client, admin_superuser, mocker
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    partnership = MediaPartnershipFactory()
+    mocker.patch.object(
+        MediaPartnership, "refresh_from_db", side_effect=MediaPartnership.DoesNotExist
+    )
+
+    resp = _move(admin_graphql_api_client, partnership, "CONTACTED", 0)
+
+    assert resp["data"]["moveMediaPartnership"]["message"] == (
+        "This media partnership is not in this conference."
+    )
+
+
+def test_a_move_reads_the_position_after_waiting_for_the_lock(admin_superuser):
+    conference = ConferenceFactory()
+    for index, name in enumerate(["GrUSP", "PyRoma", "PyBari"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            position=index,
+        )
+    pybari = MediaPartnership.objects.get(community__name="PyBari")
+    stale_pybari = MediaPartnership.objects.get(pk=pybari.pk)
+    move_partnership(
+        pybari, status=Status.TO_CONTACT, position=0, moved_by=admin_superuser
+    )
+
+    move_partnership(
+        stale_pybari, status=Status.TO_CONTACT, position=2, moved_by=admin_superuser
+    )
+
+    assert list(
+        MediaPartnership.objects.filter(conference=conference)
+        .order_by("position")
+        .values_list("community__name", "position")
+    ) == [("GrUSP", 0), ("PyRoma", 1), ("PyBari", 2)]

@@ -24,3 +24,54 @@ class MediaPartner:
             return ""
 
         return info.context.request.build_absolute_uri(logo.url)
+
+
+MediaPartnershipStatus = strawberry.enum(models.MediaPartnershipStatus)
+
+
+@strawberry.type
+class MediaPartnershipStatusColumn:
+    value: MediaPartnershipStatus
+    label: str
+
+
+@strawberry_django.type(models.MediaPartnership)
+class MediaPartnership:
+    id: strawberry.auto
+    status: MediaPartnershipStatus
+    position: strawberry.auto
+    notes: strawberry.auto
+
+    @strawberry.field
+    def community_name(self) -> str:
+        return self.community.name
+
+    @strawberry.field
+    def language_code(self) -> str:
+        language = self.community.language
+        return language.code if language else ""
+
+    @strawberry.field
+    def assignee_name(self) -> str:
+        if self.assignee is None:
+            return ""
+
+        return self.assignee.full_name or self.assignee.email
+
+    @strawberry.field
+    def allowed_statuses(self) -> list[MediaPartnershipStatus]:
+        # The own status is allowed too: a drop in the same column reorders.
+        return sorted(
+            {self.Status(self.status), *self.ALLOWED_TRANSITIONS[self.status]}
+        )
+
+
+@strawberry.type
+class MediaPartnershipBoard:
+    statuses: list[MediaPartnershipStatusColumn]
+    partnerships: list[MediaPartnership]
+
+
+@strawberry.type
+class MoveMediaPartnershipError:
+    message: str
