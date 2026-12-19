@@ -231,29 +231,26 @@ def test_add_to_conference_needs_permission_to_add_partnerships(rf):
     assert "add_to_conference" not in actions_for("view_community", "change_community")
 
 
-def _board(rf, user, **params):
-    request = rf.get("/", params)
+def _board(rf, user, conference_id):
+    request = rf.get("/")
     request.user = user
-    return MediaPartnershipAdmin(MediaPartnership, site).board_view(request)
+    return MediaPartnershipAdmin(MediaPartnership, site).board_view(
+        request, conference_id
+    )
 
 
-def test_board_opens_the_chosen_conference_or_the_newest(rf, admin_superuser):
-    older = ConferenceFactory(start=datetime(2026, 5, 27, tzinfo=UTC))
-    newest = ConferenceFactory(start=datetime(2027, 5, 26, tzinfo=UTC))
+def test_board_opens_the_conference(rf, admin_superuser):
+    conference = ConferenceFactory()
 
-    default = _board(rf, admin_superuser)
-    chosen = _board(rf, admin_superuser, conference=older.id)
+    response = _board(rf, admin_superuser, conference.id)
 
-    assert default.template_name == "astro/media-partnership-board.html"
-    assert default.context_data["conference_id"] == newest.id
-    assert chosen.context_data["conference_id"] == older.id
-    assert chosen.context_data["breadcrumbs"][-1]["title"] == f"Board: {older.name}"
-
-
-@pytest.mark.parametrize("params", [{}, {"conference": "abc"}, {"conference": "1"}])
-def test_board_without_a_conference_is_not_found(rf, admin_superuser, params):
+    assert response.template_name == "astro/media-partnership-board.html"
+    assert response.context_data["conference_id"] == conference.id
+    assert response.context_data["breadcrumbs"][-1]["title"] == (
+        f"Board: {conference.name}"
+    )
     with pytest.raises(Http404):
-        _board(rf, admin_superuser, **params)
+        _board(rf, admin_superuser, conference.id + 1)
 
 
 def test_board_needs_permission_on_the_conference(rf, admin_user):
@@ -264,8 +261,8 @@ def test_board_needs_permission_on_the_conference(rf, admin_user):
     other = ConferenceFactory()
     admin_user.admin_conferences.add(own.id)
 
-    response = _board(rf, admin_user, conference=own.id)
+    response = _board(rf, admin_user, own.id)
 
     assert response.context_data["conference_id"] == own.id
     with pytest.raises(PermissionDenied):
-        _board(rf, admin_user, conference=other.id)
+        _board(rf, admin_user, other.id)

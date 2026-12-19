@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, OuterRef, Subquery
-from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -261,10 +261,6 @@ class NotionImportForm(forms.Form):
         return rows
 
 
-class BoardConferenceForm(forms.Form):
-    conference = forms.ModelChoiceField(queryset=_conferences(), required=False)
-
-
 @admin.register(MediaPartnership)
 class MediaPartnershipAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_URL_FORMFIELD_OVERRIDES
@@ -299,21 +295,14 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
                 name="media-partners-import-notion",
             ),
             path(
-                "board/",
+                "board/<int:conference_id>/",
                 self.admin_site.admin_view(self.board_view),
                 name="media-partners-board",
             ),
         ] + super().get_urls()
 
-    def board_view(self, request):
-        form = BoardConferenceForm(request.GET)
-        if not form.is_valid():
-            raise Http404
-
-        conference = form.cleaned_data["conference"] or _conferences().first()
-        if conference is None:
-            raise Http404
-
+    def board_view(self, request, conference_id):
+        conference = get_object_or_404(Conference, pk=conference_id)
         if not request.user.has_perm(
             "media_partners.change_mediapartnership", conference
         ):

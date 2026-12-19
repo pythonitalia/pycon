@@ -5,7 +5,15 @@ import { DjangoAdminLayout } from "../shared/django-admin-layout";
 import { useAdminTheme } from "../shared/use-admin-theme";
 import { Board } from "./board";
 
-export const MediaPartnershipBoardRoot = ({ conferenceId, breadcrumbs }) => {
+type Props = {
+  conferenceId: string;
+  breadcrumbs: string;
+};
+
+export const MediaPartnershipBoardRoot = ({
+  conferenceId,
+  breadcrumbs,
+}: Props) => {
   const appearance = useAdminTheme();
 
   return (

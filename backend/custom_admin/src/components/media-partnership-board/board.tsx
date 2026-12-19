@@ -62,7 +62,8 @@ export const Board = () => {
         refetch();
       }
     } catch (e) {
-      setMoveError(e.message);
+      setMoveError(e instanceof Error ? e.message : String(e));
+      refetch();
     }
   };
 

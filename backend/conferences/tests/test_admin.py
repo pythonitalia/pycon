@@ -21,6 +21,7 @@ from django.core import exceptions
 from django.forms.fields import BooleanField
 from pytest import fixture, mark, raises
 from django.contrib.admin.sites import AdminSite
+from django.urls import reverse
 
 from conferences.admin import (
     ConferenceAdmin,
@@ -1181,3 +1182,14 @@ def test_deadline_form_keeps_the_anywhere_on_earth_day_when_saved_again() -> Non
     assert str(shown_end) == "2027-01-15 23:59:59"
     assert form.is_valid(), form.errors
     assert form.cleaned_data["end"] == deadline.end
+
+
+def test_media_partners_board_link():
+    admin = ConferenceAdmin(Conference, AdminSite())
+    conference = ConferenceFactory()
+
+    link = admin.media_partners_board_link(conference)
+    unsaved = admin.media_partners_board_link(Conference())
+
+    assert reverse("admin:media-partners-board", args=[conference.id]) in link
+    assert unsaved == "Save the conference first to access the media partners board."
