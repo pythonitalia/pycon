@@ -13,8 +13,9 @@ type Props = {
 
 export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
   const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
   const shown = communities.filter((community) =>
-    community.name.toLowerCase().includes(search.trim().toLowerCase()),
+    community.name.toLowerCase().includes(query),
   );
 
   return (
@@ -24,7 +25,7 @@ export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
           Communities
         </Text>
         <Badge variant="soft" color="gray">
-          {communities.length}
+          {query ? `${shown.length}/${communities.length}` : communities.length}
         </Badge>
       </Flex>
       <TextField.Root
@@ -47,9 +48,11 @@ export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
             statusLabels={statusLabels}
           />
         ))}
-        {communities.length === 0 && (
+        {shown.length === 0 && (
           <Text size="1" color="gray">
-            Every active community is on the board.
+            {communities.length === 0
+              ? "Every active community is on the board."
+              : "No community matches."}
           </Text>
         )}
       </Flex>
