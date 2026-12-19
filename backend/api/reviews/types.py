@@ -289,6 +289,7 @@ class FormAnswer:
 class PreviousGrant:
     conference: str
     status: str
+    admin_url: str
 
 
 @strawberry.type
@@ -379,6 +380,7 @@ class ReviewGrant(ReviewItem):
                 PreviousGrant(
                     conference=previous.conference.name,
                     status=previous.get_status_display(),
+                    admin_url=reverse("admin:grants_grant_change", args=(previous.id,)),
                 )
                 for previous in previous_grants
             ],

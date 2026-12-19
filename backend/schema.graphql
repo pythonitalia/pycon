@@ -917,6 +917,7 @@ enum PretixOrderStatus {
 type PreviousGrant {
   conference: String!
   status: String!
+  adminUrl: String!
 }
 
 type PriceCard {

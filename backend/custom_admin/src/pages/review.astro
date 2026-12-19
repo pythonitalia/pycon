@@ -1,0 +1,19 @@
+---
+import "../custom-styles.css";
+import { ReviewRoot } from "../components/review/review-root";
+---
+<html>
+    <head>
+        <title>Review</title>
+    </head>
+
+    <body class="text-sm">
+        <ReviewRoot
+            reviewSessionId="{{ review_session_id }}"
+            itemId="{{ item_id | to_json_for_prop }}"
+            screen="{{ screen }}"
+            screens="{{ screens | to_json_for_prop }}"
+            breadcrumbs="{{ breadcrumbs | to_json_for_prop }}"
+            client:only />
+    </body>
+</html>

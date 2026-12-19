@@ -1,4 +1,4 @@
-import urllib.parse
+from dataclasses import dataclass
 
 from django import forms
 from django.contrib import admin, messages
@@ -6,15 +6,50 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.http.request import HttpRequest
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.safestring import mark_safe
+from django.utils.text import capfirst
 
 from reviews.adapters import get_review_adapter
 from reviews.models import AvailableScoreOption, ReviewSession, UserReview
-from submissions.models import Submission, SubmissionTag
+from submissions.models import Submission
 from users.admin_mixins import ConferencePermissionMixin
+
+
+@dataclass(frozen=True)
+class ReviewArea:
+    id: str
+    title: str
+
+
+@dataclass(frozen=True)
+class ReviewScreen:
+    id: str
+    title: str
+    area: ReviewArea
+    url_name: str
+
+    def as_nav_item(self, review_session_id: int) -> dict[str, str]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "area": self.area.id,
+            "area_title": self.area.title,
+            "url": reverse(
+                f"admin:{self.url_name}",
+                kwargs={"review_session_id": review_session_id},
+            ),
+        }
+
+
+MY_REVIEW = ReviewArea("my-review", "My review")
+TEAM_REVIEW = ReviewArea("team-review", "Team review")
+
+REVIEW = ReviewScreen("review", "Review", MY_REVIEW, "reviews-start")
+SHORTLIST = ReviewScreen("shortlist", "Shortlist", TEAM_REVIEW, "reviews-shortlist")
+REVIEW_SCREENS = (REVIEW, SHORTLIST)
 
 
 def get_accepted_submissions(conference):
@@ -39,11 +74,6 @@ class AvailableScoreOptionInline(admin.TabularInline):
             return ["numeric_value", "label"]
 
         return super().get_readonly_fields(request, obj)
-
-
-def get_all_tags():
-    # todo improve :)
-    return SubmissionTag.objects.values_list("id", "name")
 
 
 def get_stats_for_submissions(qs):
@@ -109,27 +139,6 @@ def get_stats_for_submissions(qs):
         "speaker_level_counts": speaker_level_counts,
         "tag_counts": tag_counts,
     }
-
-
-class SubmitVoteForm(forms.Form):
-    score = forms.ModelChoiceField(
-        queryset=AvailableScoreOption.objects.all(), required=False
-    )
-    comment = forms.CharField(required=False)
-    private_comment = forms.CharField(required=False)
-    exclude = forms.MultipleChoiceField(choices=get_all_tags, required=False)
-    seen = forms.CharField(required=False)
-    _next = forms.CharField(required=False)
-    _abstain = forms.CharField(required=False)
-    _skip = forms.CharField(required=False)
-
-    def clean(self):
-        cleaned_data = super().clean()
-
-        if cleaned_data.get("_next") and not cleaned_data.get("score"):
-            self.add_error("score", "Pick a score to vote.")
-
-        return cleaned_data
 
 
 @admin.register(UserReview)
@@ -313,34 +322,6 @@ class ReviewSessionAdmin(ConferencePermissionMixin, admin.ModelAdmin):
             ),
         ] + super().get_urls()
 
-    def review_start_view(self, request, review_session_id):
-        review_session = ReviewSession.objects.get(id=review_session_id)
-        adapter = get_review_adapter(review_session)
-        next_to_review = adapter.get_next_to_review_item_id(
-            review_session, request.user
-        )
-
-        if not next_to_review:
-            messages.warning(request, "No new proposal to review.")
-            return redirect(
-                reverse(
-                    "admin:reviews-shortlist",
-                    kwargs={
-                        "review_session_id": review_session_id,
-                    },
-                )
-            )
-
-        return redirect(
-            reverse(
-                "admin:reviews-vote-view",
-                kwargs={
-                    "review_session_id": review_session_id,
-                    "review_item_id": next_to_review,
-                },
-            )
-        )
-
     def review_shortlist_view(self, request, review_session_id):
         review_session = ReviewSession.objects.get(id=review_session_id)
 
@@ -509,123 +490,57 @@ class ReviewSessionAdmin(ConferencePermissionMixin, admin.ModelAdmin):
 
         return JsonResponse({"status": "processing"})
 
-    def review_view(self, request, review_session_id, review_item_id):
-        review_session = ReviewSession.objects.get(id=review_session_id)
+    def review_start_view(
+        self, request: HttpRequest, review_session_id: int
+    ) -> TemplateResponse:
+        return self._render_review_screen(request, review_session_id, None)
 
+    def review_view(
+        self, request: HttpRequest, review_session_id: int, review_item_id: int
+    ) -> TemplateResponse:
+        return self._render_review_screen(request, review_session_id, review_item_id)
+
+    def _render_review_screen(
+        self, request: HttpRequest, review_session_id: int, item_id: int | None
+    ) -> TemplateResponse:
+        review_session = get_object_or_404(
+            ReviewSession.objects.select_related("conference"), id=review_session_id
+        )
         if not review_session.user_can_review(request.user):
             raise PermissionDenied()
 
-        adapter = get_review_adapter(review_session)
-
-        if request.method == "GET":
-            filter_options = adapter.get_user_review_filter(review_item_id)
-            user_review = UserReview.objects.filter(
-                user_id=request.user.id,
-                review_session_id=review_session_id,
-                **filter_options,
-            ).first()
-
-            context = adapter.get_review_context(
-                request,
-                review_session,
-                review_item_id,
-                user_review,
-                self.admin_site,
-            )
-            return TemplateResponse(request, adapter.review_template, context)
-
-        # POST request handling
-        form = SubmitVoteForm(request.POST)
-        form.is_valid()
-
-        seen = [str(id_) for id_ in form.cleaned_data.get("seen", "").split(",") if id_]
-        seen.append(str(review_item_id))
-
-        exclude = form.cleaned_data.get("exclude", [])
-
-        next_to_review = None
-
-        if form.cleaned_data.get("_skip"):
-            # Skipping to the next item without voting
-            next_to_review = adapter.get_next_to_review_item_id(
-                review_session,
-                request.user,
-                skip_item=review_item_id,
-                exclude=exclude,
-                seen=seen,
-            )
-        elif form.cleaned_data.get("_next") or form.cleaned_data.get("_abstain"):
-            if not form.is_valid():
-                messages.error(request, "Invalid vote")
-                comment = urllib.parse.quote(form.cleaned_data["comment"])
-                private_comment = urllib.parse.quote(
-                    form.cleaned_data["private_comment"]
-                )
-
-                return redirect(
-                    reverse(
-                        "admin:reviews-vote-view",
-                        kwargs={
-                            "review_session_id": review_session_id,
-                            "review_item_id": review_item_id,
-                        },
-                    )
-                    + f"?exclude={','.join(exclude)}"
-                    + f"&seen={','.join(seen)}"
-                    + f"&comment={comment}"
-                    + f"&private_comment={private_comment}"
-                )
-
-            values = {
-                "user_id": request.user.id,
-                "review_session_id": review_session_id,
-                **adapter.get_user_review_create_values(review_item_id),
-            }
-
-            score = (
-                None if form.cleaned_data["_abstain"] else form.cleaned_data["score"]
-            )
-            UserReview.objects.update_or_create(
-                **values,
-                defaults={
-                    "score": score,
-                    "comment": form.cleaned_data["comment"],
-                    "private_comment": form.cleaned_data["private_comment"],
-                },
-            )
-            next_to_review = adapter.get_next_to_review_item_id(
-                review_session, request.user, exclude=exclude, seen=seen
-            )
-
-        if not next_to_review:
-            messages.warning(
-                request, "No new items to review, showing an already seen one."
-            )
-            next_to_review = adapter.get_next_to_review_item_id(
-                review_session,
-                request.user,
-                skip_item=review_item_id,
-                exclude=exclude,
-            )
-
-            if not next_to_review:
-                messages.warning(request, "No new proposal to review.")
-                return redirect(
-                    reverse(
-                        "admin:reviews-shortlist",
-                        kwargs={
-                            "review_session_id": review_session_id,
-                        },
-                    )
-                )
-
-        return redirect(
-            reverse(
-                "admin:reviews-vote-view",
-                kwargs={
-                    "review_session_id": review_session_id,
-                    "review_item_id": next_to_review,
-                },
-            )
-            + f"?exclude={','.join(exclude)}&seen={','.join(seen)}"
+        context = dict(
+            self.admin_site.each_context(request),
+            review_session_id=review_session.id,
+            item_id=item_id,
+            screen=REVIEW.id,
+            screens=[
+                screen.as_nav_item(review_session.id)
+                for screen in REVIEW_SCREENS
+                if screen != SHORTLIST or review_session.can_see_shortlist_screen
+            ],
+            breadcrumbs=self._build_screen_breadcrumbs(review_session, REVIEW),
+            title=REVIEW.title,
         )
+        return TemplateResponse(request, "astro/review.html", context)
+
+    def _build_screen_breadcrumbs(
+        self, review_session: ReviewSession, screen: "ReviewScreen"
+    ) -> list[dict[str, str | None]]:
+        return [
+            {
+                "title": "Reviews",
+                "url": reverse("admin:app_list", kwargs={"app_label": "reviews"}),
+            },
+            {
+                "title": capfirst(ReviewSession._meta.verbose_name_plural),
+                "url": reverse("admin:reviews_reviewsession_changelist"),
+            },
+            {
+                "title": str(review_session),
+                "url": reverse(
+                    "admin:reviews_reviewsession_change", args=[review_session.id]
+                ),
+            },
+            {"title": screen.title, "url": None},
+        ]
