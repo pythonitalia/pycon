@@ -16,6 +16,7 @@ type Props = {
   status: MediaPartnershipStatus;
   label: string;
   partnerships: Partnership[];
+  isShown: (partnership: Partnership) => boolean;
   onMove: (
     partnership: Partnership,
     status: MediaPartnershipStatus,
@@ -29,12 +30,13 @@ export const Column = ({
   status,
   label,
   partnerships,
+  isShown,
   onMove,
   onAdd,
   onInvite,
 }: Props) => {
-  // Positions count the cards the item lands among, so a card that moves
-  // inside its own column is left out.
+  // Positions count every card the item lands among, filtered out or not,
+  // so the moving card itself is left out.
   const others = (item: DraggedItem) =>
     "partnership" in item
       ? partnerships.filter(
@@ -85,6 +87,8 @@ export const Column = ({
     [status, partnerships, onMove, onAdd],
   );
 
+  const shown = partnerships.filter(isShown);
+
   return (
     <div
       ref={(node) => {
@@ -103,12 +107,14 @@ export const Column = ({
           {label}
         </Text>
         <Badge variant="soft" color="gray">
-          {partnerships.length}
+          {shown.length === partnerships.length
+            ? partnerships.length
+            : `${shown.length}/${partnerships.length}`}
         </Badge>
       </Flex>
 
       <Flex direction="column">
-        {partnerships.map((partnership) => (
+        {shown.map((partnership) => (
           <PartnershipCard
             key={partnership.id}
             partnership={partnership}

@@ -29,6 +29,15 @@ class MediaPartner:
 MediaPartnershipStatus = strawberry.enum(models.MediaPartnershipStatus)
 
 
+CommunityKind = strawberry.enum(models.Community.Kind, name="CommunityKind")
+
+
+@strawberry.type
+class CommunityKindOption:
+    value: CommunityKind
+    label: str
+
+
 @strawberry.type
 class MediaPartnershipStatusColumn:
     value: MediaPartnershipStatus
@@ -52,6 +61,14 @@ class MediaPartnership:
         return language.code if language else ""
 
     @strawberry.field
+    def kind(self) -> CommunityKind:
+        return models.Community.Kind(self.community.kind)
+
+    @strawberry.field
+    def assignee_id(self) -> strawberry.ID | None:
+        return self.assignee_id
+
+    @strawberry.field
     def assignee_name(self) -> str:
         if self.assignee is None:
             return ""
@@ -72,10 +89,34 @@ class MediaPartnership:
         )
 
 
+@strawberry.type
+class MediaPartnershipBoardEdition:
+    conference_code: str
+    status: MediaPartnershipStatus
+    is_published: bool
+
+
 @strawberry_django.type(models.Community)
 class MediaPartnershipBoardCommunity:
     id: strawberry.auto
     name: strawberry.auto
+
+    @strawberry.field
+    def kind(self) -> CommunityKind:
+        return models.Community.Kind(self.kind)
+
+    @strawberry.field(description="Its media partnerships, newest conference first.")
+    def editions(self) -> list[MediaPartnershipBoardEdition]:
+        return [
+            MediaPartnershipBoardEdition(
+                conference_code=partnership.conference.code,
+                status=models.MediaPartnership.Status(partnership.status),
+                is_published=(
+                    partnership.status in models.MediaPartnership.PUBLISHED_STATUSES
+                ),
+            )
+            for partnership in self.board_editions
+        ]
 
     @strawberry.field
     def language_code(self) -> str:
@@ -83,24 +124,33 @@ class MediaPartnershipBoardCommunity:
 
     @strawberry.field
     def last_conference_code(self) -> str:
-        return self.last_conference or ""
+        if not self.board_editions:
+            return ""
+
+        return self.board_editions[0].conference.code
 
     @strawberry.field
     def last_status(self) -> MediaPartnershipStatus | None:
-        if not self.last_status:
+        if not self.board_editions:
             return None
 
-        return models.MediaPartnership.Status(self.last_status)
+        return models.MediaPartnership.Status(self.board_editions[0].status)
 
 
 @strawberry.type
 class MediaPartnershipBoard:
     statuses: list[MediaPartnershipStatusColumn]
+    kinds: list[CommunityKindOption]
     partnerships: list[MediaPartnership]
     communities: list[MediaPartnershipBoardCommunity] = strawberry.field(
         description=(
             "Active communities that are not yet in this conference. "
             "Empty when the viewer cannot add partnerships."
+        )
+    )
+    partner_conferences: list[str] = strawberry.field(
+        description=(
+            "Codes of the other conferences that had media partners, newest first."
         )
     )
     can_add_partnerships: bool

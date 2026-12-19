@@ -1,6 +1,7 @@
 from typing import Annotated, Union
 
 import strawberry
+from django.db.models import Prefetch
 from django.db.models.functions import Lower
 from strawberry.tools import create_type
 
@@ -8,6 +9,7 @@ from api.context import Info
 from api.media_partners.permissions import CanAddMediaPartners, CanEditMediaPartners
 from api.media_partners.types import (
     AddMediaPartnershipError,
+    CommunityKindOption,
     MediaPartnershipBoard,
     MediaPartnershipStatus,
     MediaPartnershipStatusColumn,
@@ -18,6 +20,7 @@ from conferences import models as conference_models
 from media_partners import models
 from media_partners.board import CannotAddPartnership, add_partnership, move_partnership
 from media_partners.invitations import InvitationError, send_invitation
+from media_partners.querysets import newest_first
 
 
 def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
@@ -37,8 +40,26 @@ def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
             models.Community.objects.filter(is_active=True)
             .exclude(partnerships__conference_id=conference_id)
             .select_related("language")
-            .with_last_edition()
+            .prefetch_related(
+                Prefetch(
+                    "partnerships",
+                    queryset=models.MediaPartnership.objects.select_related(
+                        "conference"
+                    ).order_by(*newest_first("conference__")),
+                    to_attr="board_editions",
+                )
+            )
             .order_by(Lower("name"))
+        )
+    partner_conferences = conference_models.Conference.objects.none()
+    if can_add:
+        partner_conferences = (
+            conference_models.Conference.objects.filter(
+                media_partnerships__isnull=False
+            )
+            .exclude(id=conference_id)
+            .distinct()
+            .order_by(*newest_first())
         )
     return MediaPartnershipBoard(
         statuses=[
@@ -47,8 +68,13 @@ def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
             )
             for value, label in models.MediaPartnership.Status.choices
         ],
+        kinds=[
+            CommunityKindOption(value=models.Community.Kind(value), label=label)
+            for value, label in models.Community.Kind.choices
+        ],
         partnerships=list(partnerships),
         communities=list(communities),
+        partner_conferences=list(partner_conferences.values_list("code", flat=True)),
         can_add_partnerships=can_add,
     )
 

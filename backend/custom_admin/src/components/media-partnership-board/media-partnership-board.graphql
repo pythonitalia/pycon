@@ -3,12 +3,18 @@ fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
     value
     label
   }
+  kinds {
+    value
+    label
+  }
   partnerships {
     id
     status
     position
     communityName
     languageCode
+    kind
+    assigneeId
     assigneeName
     contactEmails
     allowedStatuses
@@ -19,7 +25,14 @@ fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
     languageCode
     lastConferenceCode
     lastStatus
+    kind
+    editions {
+      conferenceCode
+      status
+      isPublished
+    }
   }
+  partnerConferences
   canAddPartnerships
 }
 
