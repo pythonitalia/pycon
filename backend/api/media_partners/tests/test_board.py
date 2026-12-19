@@ -1,10 +1,17 @@
+import threading
+
 import pytest
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
+from django.db import IntegrityError, connection
 
 from conferences.tests.factories import ConferenceFactory
 from languages.models import Language
-from media_partners.board import move_partnership
+from media_partners.board import (
+    CannotAddPartnership,
+    add_partnership,
+    move_partnership,
+)
 from media_partners.models import MediaPartnership
 from media_partners.tests.factories import CommunityFactory, MediaPartnershipFactory
 from users.tests.factories import UserFactory
@@ -323,6 +330,7 @@ def test_a_move_reads_the_position_after_waiting_for_the_lock(admin_superuser):
 COMMUNITIES_QUERY = """query Board($conferenceId: ID!) {
     mediaPartnershipBoard(conferenceId: $conferenceId) {
         communities { id name languageCode lastConferenceCode lastStatus }
+        canAddPartnerships
     }
 }"""
 
@@ -371,6 +379,7 @@ def test_board_lists_the_active_communities_not_yet_in_the_conference(
     )
 
     assert not resp.get("errors")
+    assert resp["data"]["mediaPartnershipBoard"]["canAddPartnerships"]
     assert resp["data"]["mediaPartnershipBoard"]["communities"] == [
         {
             "id": str(grusp.id),
@@ -433,7 +442,7 @@ def test_a_community_that_cannot_be_added_is_an_error(
     ]
 
     assert messages == [
-        "Closed is marked as not to contact.",
+        "Closed is not active.",
         f"{partnership.community} is already in {conference.code}.",
         "This community does not exist.",
         "This community does not exist.",
@@ -452,14 +461,68 @@ def test_adding_needs_permission_to_add_partnerships(
     community = CommunityFactory()
     admin_graphql_api_client.force_login(admin_user)
 
+    def board():
+        return admin_graphql_api_client.query(
+            COMMUNITIES_QUERY, variables={"conferenceId": conference.id}
+        )["data"]["mediaPartnershipBoard"]
+
+    board_without_add = board()
     denied = _add(admin_graphql_api_client, conference, community.id)
     admin_user.user_permissions.add(
         Permission.objects.get(codename="add_mediapartnership")
     )
     admin_graphql_api_client.force_login(type(admin_user).objects.get(pk=admin_user.pk))
+    board_with_add = board()
     allowed = _add(admin_graphql_api_client, conference, community.id)
 
+    assert board_without_add["canAddPartnerships"] is False
+    assert board_without_add["communities"] == []
+    assert board_with_add["canAddPartnerships"] is True
+    assert board_with_add["communities"][0]["id"] == str(community.id)
     assert denied["errors"][0]["message"] == "Cannot add media partners"
     assert allowed["data"]["addMediaPartnership"]["__typename"] == (
         "MediaPartnershipBoard"
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_adds_on_an_empty_board_run_one_after_the_other(mocker):
+    conference = ConferenceFactory()
+    community = CommunityFactory()
+    user = UserFactory(is_staff=True)
+    first_is_saving = threading.Event()
+    finish_first = threading.Event()
+
+    def hold_first_add(*args, **kwargs):
+        first_is_saving.set()
+        finish_first.wait(timeout=5)
+
+    mocker.patch(
+        "media_partners.board.create_addition_admin_log_entry",
+        side_effect=hold_first_add,
+    )
+    results = {}
+
+    def add(name):
+        try:
+            add_partnership(
+                conference=conference, community=community, position=0, added_by=user
+            )
+            results[name] = "added"
+        except (CannotAddPartnership, IntegrityError) as e:
+            results[name] = type(e).__name__
+        finally:
+            connection.close()
+
+    first = threading.Thread(target=add, args=["first"])
+    first.start()
+    first_is_saving.wait(timeout=5)
+    second = threading.Thread(target=add, args=["second"])
+    second.start()
+    second.join(timeout=0.5)
+    finish_first.set()
+    first.join(timeout=5)
+    second.join(timeout=5)
+
+    assert results == {"first": "added", "second": "CannotAddPartnership"}
+    assert MediaPartnership.objects.count() == 1

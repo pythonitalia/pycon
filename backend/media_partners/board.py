@@ -35,7 +35,7 @@ def add_partnership(
     added_by: User,
 ) -> MediaPartnership:
     if not community.is_active:
-        raise CannotAddPartnership(f"{community} is marked as not to contact.")
+        raise CannotAddPartnership(f"{community} is not active.")
 
     with transaction.atomic():
         _lock_board(conference.id)
@@ -56,8 +56,10 @@ def add_partnership(
 
 
 def _lock_board(conference_id: int) -> None:
-    # Changes to a board run one at a time; locking in pk order avoids
-    # deadlocks between two of them.
+    # Changes to a board run one at a time. An empty board has no partnership
+    # rows to lock, so the conference row is locked first.
+    Conference.objects.select_for_update().filter(pk=conference_id).first()
+    # Locking in pk order avoids deadlocks between two changes.
     list(
         MediaPartnership.objects.select_for_update()
         .filter(conference_id=conference_id)
