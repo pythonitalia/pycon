@@ -13,8 +13,10 @@ from conferences.tests.factories import ConferenceFactory
 from media_partners.admin import (
     AssignedToMeFilter,
     CommunityAdmin,
+    LastEditionStatusFilter,
     MediaPartnershipAdmin,
     NotInConferenceFilter,
+    PartnerInFilter,
     add_to_conference,
     assign_to_me,
     mark_as_accepted,
@@ -175,6 +177,50 @@ def test_not_in_conference_filter(rf, admin_user):
     )
 
     assert set(list_filter.queryset(request, Community.objects.all())) == {other}
+
+
+def test_partner_in_filter(rf, admin_user):
+    partnership = MediaPartnershipFactory(status=Status.DECLINED)
+    MediaPartnershipFactory()
+    CommunityFactory()
+    request = rf.get("/")
+    request.user = admin_user
+
+    list_filter = PartnerInFilter(
+        request, {"partner_in": [str(partnership.conference_id)]}, Community, None
+    )
+
+    assert list(list_filter.queryset(request, Community.objects.all())) == [
+        partnership.community
+    ]
+
+
+def test_last_edition_status_filter_looks_only_at_the_last_edition(rf, admin_user):
+    old = ConferenceFactory(start=datetime(2025, 5, 1, tzinfo=UTC))
+    new = ConferenceFactory(start=datetime(2026, 5, 1, tzinfo=UTC))
+    published_last = CommunityFactory()
+    MediaPartnershipFactory(
+        community=published_last, conference=new, status=Status.PUBLISHED
+    )
+    published_before = CommunityFactory()
+    MediaPartnershipFactory(
+        community=published_before, conference=old, status=Status.PUBLISHED
+    )
+    MediaPartnershipFactory(
+        community=published_before, conference=new, status=Status.DECLINED
+    )
+    CommunityFactory()
+    model_admin = CommunityAdmin(Community, site)
+    request = rf.get("/")
+    request.user = admin_user
+
+    list_filter = LastEditionStatusFilter(
+        request, {"last_status": [Status.PUBLISHED]}, Community, model_admin
+    )
+
+    assert list(list_filter.queryset(request, model_admin.get_queryset(request))) == [
+        published_last
+    ]
 
 
 def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_user):

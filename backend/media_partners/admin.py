@@ -50,6 +50,35 @@ class NotInConferenceFilter(admin.SimpleListFilter):
         return queryset
 
 
+class PartnerInFilter(admin.SimpleListFilter):
+    title = _("partner in")
+    parameter_name = "partner_in"
+
+    def lookups(self, request, model_admin):
+        return [(conference.id, conference.code) for conference in _conferences()]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(partnerships__conference_id=self.value())
+
+        return queryset
+
+
+class LastEditionStatusFilter(admin.SimpleListFilter):
+    title = _("last edition status")
+    parameter_name = "last_status"
+
+    def lookups(self, request, model_admin):
+        return MediaPartnership.Status.choices
+
+    def queryset(self, request, queryset):
+        # last_status is annotated by CommunityAdmin.get_queryset.
+        if self.value():
+            return queryset.filter(last_status=self.value())
+
+        return queryset
+
+
 class AddToConferenceForm(forms.Form):
     conference = forms.ModelChoiceField(queryset=_conferences())
 
@@ -124,7 +153,14 @@ class CommunityAdmin(admin.ModelAdmin):
         "is_active",
         "last_edition",
     )
-    list_filter = ("kind", "language", "is_active", NotInConferenceFilter)
+    list_filter = (
+        "kind",
+        "language",
+        "is_active",
+        NotInConferenceFilter,
+        PartnerInFilter,
+        LastEditionStatusFilter,
+    )
     search_fields = (
         "name",
         "full_name",

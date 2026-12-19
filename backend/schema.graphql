@@ -768,11 +768,11 @@ type MediaPartnershipBoardCommunity {
 enum MediaPartnershipStatus {
   TO_CONTACT
   CONTACTED
-  ACCEPTED
-  DECLINED
   NO_REPLY
+  ACCEPTED
   PUBLISHED
   FOLLOW_UP_SENT
+  DECLINED
 }
 
 type MediaPartnershipStatusColumn {
