@@ -14,10 +14,14 @@ from django.utils.translation import ngettext
 from conferences.models import Conference
 from custom_admin.admin import HTTPS_URL_FORMFIELD_OVERRIDES
 from custom_admin.audit import (
-    create_addition_admin_log_entry,
     create_change_admin_log_entry,
 )
-from media_partners.board import transition_partnership
+from media_partners.board import (
+    AlreadyInConference,
+    CommunityNotActive,
+    add_partnership,
+    transition_partnership,
+)
 from media_partners.invitations import InvitationError, send_invitation
 from media_partners.models import (
     Community,
@@ -112,21 +116,16 @@ def add_to_conference(modeladmin, request, queryset):
     added = already_in = inactive = 0
     with transaction.atomic():
         for community in queryset:
-            if not community.is_active:
+            try:
+                add_partnership(
+                    conference=conference, community=community, added_by=request.user
+                )
+            except CommunityNotActive:
                 inactive += 1
-                continue
-
-            partnership, created = MediaPartnership.objects.get_or_create(
-                conference=conference, community=community
-            )
-            if not created:
+            except AlreadyInConference:
                 already_in += 1
-                continue
-
-            create_addition_admin_log_entry(
-                request.user, partnership, change_message="Added to the conference."
-            )
-            added += 1
+            else:
+                added += 1
 
     message = ngettext(
         "Added %(count)d community to %(code)s.",

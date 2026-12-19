@@ -1,3 +1,4 @@
+from api.media_partners.ids import as_pk
 from api.permissions import IsStaffPermission
 
 
@@ -15,13 +16,11 @@ class CanEditMediaPartners(IsStaffPermission):
         conference_id = kwargs.get(
             "conference_id", input.conference_id if input else None
         )
-        conference_id = str(conference_id)
-        if not (conference_id.isascii() and conference_id.isdigit()):
+        pk = as_pk(conference_id)
+        if pk is None:
             return False
 
-        conference = conference_models.Conference.objects.filter(
-            id=conference_id
-        ).first()
+        conference = conference_models.Conference.objects.filter(id=pk).first()
         if conference is None:
             return False
 

@@ -601,7 +601,7 @@ def test_two_adds_on_an_empty_board_run_one_after_the_other(mocker):
     first.join(timeout=5)
     second.join(timeout=5)
 
-    assert results == {"first": "added", "second": "CannotAddPartnership"}
+    assert results == {"first": "added", "second": "AlreadyInConference"}
     assert MediaPartnership.objects.count() == 1
 
 
