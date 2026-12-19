@@ -1,7 +1,7 @@
+import factory
 import pytest
 from django.contrib.admin.models import LogEntry
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 
 from media_partners.models import InvalidStatusTransition, MediaPartnership
@@ -132,13 +132,13 @@ def test_unknown_status_cannot_be_stored():
 
 def test_partnership_logo_and_website_override_the_community_ones():
     community = CommunityFactory(
-        logo=SimpleUploadedFile("community.png", b"logo"),
+        logo=factory.django.ImageField(filename="community.png"),
         website="https://community.example.org",
     )
     inherited = MediaPartnershipFactory(community=community)
     overridden = MediaPartnershipFactory(
         community=community,
-        logo=SimpleUploadedFile("edition.png", b"logo"),
+        logo=factory.django.ImageField(filename="edition.png"),
         website="https://edition.example.org",
     )
 
@@ -146,3 +146,5 @@ def test_partnership_logo_and_website_override_the_community_ones():
     assert inherited.display_website == "https://community.example.org"
     assert overridden.display_logo == overridden.logo
     assert overridden.display_website == "https://edition.example.org"
+    assert inherited.display_logo_optimized.url == community.logo_optimized.url
+    assert overridden.display_logo_optimized.url == overridden.logo_optimized.url
