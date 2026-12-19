@@ -743,6 +743,7 @@ type MediaPartnership {
   communityName: String!
   languageCode: String!
   assigneeName: String!
+  contactEmails: [String!]!
   allowedStatuses: [MediaPartnershipStatus!]!
 }
 
@@ -852,6 +853,7 @@ type Mutation {
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
   moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
   addMediaPartnership(input: AddMediaPartnershipInput!): AddMediaPartnershipResult!
+  sendMediaPartnerInvitation(input: SendMediaPartnerInvitationInput!): SendMediaPartnerInvitationResult!
 }
 
 type NewsArticle {
@@ -1306,6 +1308,17 @@ input SendGrantReplyInput {
 union SendGrantReplyResult = Grant | SendGrantReplyError
 
 union SendGrantResult = Grant | GrantErrors
+
+type SendMediaPartnerInvitationError {
+  message: String!
+}
+
+input SendMediaPartnerInvitationInput {
+  conferenceId: ID!
+  id: ID!
+}
+
+union SendMediaPartnerInvitationResult = MediaPartnershipBoard | SendMediaPartnerInvitationError
 
 input SendSponsorLeadInput {
   fullname: String!

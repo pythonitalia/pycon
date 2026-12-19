@@ -1,8 +1,9 @@
 import type { ApolloCache } from "@apollo/client";
 import { Callout, Flex, Heading, Spinner, Text } from "@radix-ui/themes";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 
 import type { MediaPartnershipStatus } from "../../types";
+import { useDjangoAdminEditor } from "../shared/django-admin-editor-modal/context";
 import { useCurrentConference } from "../utils/conference";
 import { useAddMediaPartnershipMutation } from "./add-media-partnership.generated";
 import { Column } from "./column";
@@ -14,6 +15,7 @@ import {
   useMediaPartnershipBoardSuspenseQuery,
 } from "./media-partnership-board.generated";
 import { useMoveMediaPartnershipMutation } from "./move-media-partnership.generated";
+import { useSendMediaPartnerInvitationMutation } from "./send-media-partner-invitation.generated";
 
 export const Board = () => {
   const { conferenceId } = useCurrentConference();
@@ -53,7 +55,26 @@ export const Board = () => {
         }
       },
     });
-  const isSaving = isMoving || isAdding;
+  const [sendInvitation, { loading: isInviting }] =
+    useSendMediaPartnerInvitationMutation({
+      update(cache, { data }) {
+        const result = data?.sendMediaPartnerInvitation;
+        if (result?.__typename === "MediaPartnershipBoard") {
+          writeBoard(cache, result);
+        }
+      },
+    });
+  const isSaving = isMoving || isAdding || isInviting;
+
+  // A save in the admin editor changes the board behind Apollo's back.
+  const { isOpen: isEditorOpen } = useDjangoAdminEditor();
+  const wasEditorOpen = useRef(false);
+  useEffect(() => {
+    if (wasEditorOpen.current && !isEditorOpen) {
+      startTransition(() => void refetch());
+    }
+    wasEditorOpen.current = isEditorOpen;
+  }, [isEditorOpen, refetch]);
 
   if (error || !data?.mediaPartnershipBoard) {
     return (
@@ -116,6 +137,17 @@ export const Board = () => {
         : null;
     });
 
+  const invite = (partnership: Partnership) =>
+    save(async () => {
+      const result = await sendInvitation({
+        variables: { input: { conferenceId, id: partnership.id } },
+      });
+      const sent = result.data?.sendMediaPartnerInvitation;
+      return sent?.__typename === "SendMediaPartnerInvitationError"
+        ? sent.message
+        : null;
+    });
+
   const { statuses, partnerships, communities, canAddPartnerships } =
     data.mediaPartnershipBoard;
   const statusLabels = new Map(
@@ -152,6 +184,7 @@ export const Board = () => {
             )}
             onMove={move}
             onAdd={add}
+            onInvite={invite}
           />
         ))}
       </Flex>
