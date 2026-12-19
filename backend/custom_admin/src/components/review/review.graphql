@@ -1,3 +1,15 @@
+fragment ReviewParticipantFields on ReviewParticipant {
+  photoUrl
+  bio
+  website
+  twitterHandle
+  instagramHandle
+  mastodonHandle
+  linkedinUrl
+  facebookUrl
+  adminUrl
+}
+
 fragment ReviewProposalFields on ReviewProposal {
   id
   title {
@@ -33,17 +45,11 @@ fragment ReviewProposalFields on ReviewProposal {
     fullName
     gender
     country
-    photoUrl
-    bio
-    website
-    twitterHandle
-    instagramHandle
-    mastodonHandle
-    linkedinUrl
-    facebookUrl
+    participant {
+      ...ReviewParticipantFields
+    }
     speakerLevel
     previousTalkVideo
-    participantAdminUrl
     grant {
       status
       adminUrl
@@ -85,6 +91,9 @@ fragment ReviewGrantFields on ReviewGrant {
     conference
     status
     adminUrl
+  }
+  participant {
+    ...ReviewParticipantFields
   }
   adminUrl
 }
