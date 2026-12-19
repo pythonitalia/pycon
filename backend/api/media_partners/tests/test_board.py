@@ -87,6 +87,15 @@ def test_board_lists_the_partnerships_of_the_conference(
     assert not resp.get("errors")
     board = resp["data"]["mediaPartnershipBoard"]
     assert board["statuses"][0] == {"value": "TO_CONTACT", "label": "To contact"}
+    assert [status["value"] for status in board["statuses"]] == [
+        "TO_CONTACT",
+        "CONTACTED",
+        "NO_REPLY",
+        "ACCEPTED",
+        "PUBLISHED",
+        "FOLLOW_UP_SENT",
+        "DECLINED",
+    ]
     assert board["partnerships"] == [
         {
             "id": str(partnership.id),
