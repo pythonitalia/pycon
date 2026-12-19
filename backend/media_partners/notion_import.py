@@ -31,7 +31,8 @@ def import_notion_rows(conference, rows):
             else f"Matched: {name} -> {community.name}"
         )
         notes = _add_contacts(community, row)
-        if not community.is_active:
+        if "non contatt" in _cell(row, "Da contattare per primi").lower():
+            _note_not_contacted(conference, community, row)
             report.append(f"Not to contact, no partnership: {community.name}")
             continue
 
@@ -70,11 +71,18 @@ def _get_or_create_community(name, row):
             code=_cell(row, "Lingua").lower()
         ).first()
 
-    if "non contatt" in _cell(row, "Da contattare per primi").lower():
-        community.is_active = False
-
     community.save()
     return community, created
+
+
+def _note_not_contacted(conference, community, row):
+    reason = " ".join(
+        filter(None, [_cell(row, "Da contattare per primi"), _cell(row, "Note")])
+    )
+    line = f"Not contacted for {conference.code}: {reason}"
+    if line not in community.notes:
+        community.notes = "\n".join(filter(None, [community.notes, line]))
+        community.save(update_fields=["notes", "modified"])
 
 
 def _add_contacts(community, row):

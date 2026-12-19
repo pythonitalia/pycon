@@ -200,7 +200,11 @@ def test_url_names_and_do_not_contact_rows(import_notion):
     report = import_notion(
         conference,
         {"Community": "https://www.assintel.it/soci/"},
-        {"Community": "Data Pizza", "Da contattare per primi": "NON CONTATTARE"},
+        {
+            "Community": "Data Pizza",
+            "Da contattare per primi": "NON CONTATTARE",
+            "Note": "Free tickets",
+        },
         {"Community": "https://"},
         {"Community": "https://"},
         {"Community": long_url},
@@ -209,7 +213,11 @@ def test_url_names_and_do_not_contact_rows(import_notion):
     assintel = Community.objects.get(name="assintel.it")
     assert assintel.website == "https://www.assintel.it/soci/"
     assert assintel.is_active
-    assert not Community.objects.get(name="Data Pizza").is_active
+    data_pizza = Community.objects.get(name="Data Pizza")
+    assert data_pizza.is_active
+    assert data_pizza.notes == (
+        f"Not contacted for {conference.code}: NON CONTATTARE Free tickets"
+    )
     assert Community.objects.get(name__startswith="aaa").website == ""
     assert report.count("Skipped, no name: https://") == 2
     assert set(MediaPartnership.objects.values_list("community__name", flat=True)) == {
