@@ -1,19 +1,16 @@
-import re
 from enum import Enum
 from urllib.parse import urljoin
 
 import strawberry
 from django.conf import settings
-from django.db.models import Prefetch
-from django.template.defaultfilters import linebreaksbr
 from django.urls import reverse
 
+from api.reviews.rendering import markdown_to_html
 from countries import countries
 from generic_forms.services import display_answers
 from grants import models as grants_models
-from markdownify.templatetags.markdownify import markdownify
 from participants import models as participants_models
-from reviews import models
+from reviews import models as reviews_models
 from reviews.adapters import get_review_adapter
 from submissions import models as submissions_models
 
@@ -45,7 +42,7 @@ class ReviewSession:
     tags: list[ReviewTag]
 
     @classmethod
-    def from_model(cls, review_session: models.ReviewSession):
+    def from_model(cls, review_session: reviews_models.ReviewSession):
         score_options = review_session.availablescoreoption_set.order_by(
             "-numeric_value"
         )
@@ -61,25 +58,13 @@ class ReviewSession:
                 )
                 for option in score_options
             ],
-            tags=_session_tags(review_session),
+            tags=[
+                ReviewTag(id=tag.id, name=tag.name)
+                for tag in get_review_adapter(review_session).get_used_tags(
+                    review_session
+                )
+            ],
         )
-
-
-def _session_tags(review_session: models.ReviewSession) -> list[ReviewTag]:
-    if not review_session.is_proposals_review:
-        return []
-
-    used_tag_ids = (
-        submissions_models.Submission.objects.for_conference(
-            review_session.conference_id
-        )
-        .values_list("tags__id", flat=True)
-        .distinct()
-    )
-    tags = submissions_models.SubmissionTag.objects.filter(
-        id__in=used_tag_ids
-    ).order_by("name")
-    return [ReviewTag(id=tag.id, name=tag.name) for tag in tags]
 
 
 @strawberry.type
@@ -133,26 +118,103 @@ class OtherProposal:
 
 
 @strawberry.type
+class ReviewParticipant:
+    photo_url: str | None
+    bio: str
+    website: str
+    twitter_handle: str
+    instagram_handle: str
+    mastodon_handle: str
+    linkedin_url: str
+    facebook_url: str
+    admin_url: str
+
+    @classmethod
+    def from_model(cls, participant: participants_models.Participant | None):
+        if not participant:
+            return None
+
+        return cls(
+            photo_url=participant.photo_url,
+            bio=participant.bio,
+            website=participant.website,
+            twitter_handle=participant.twitter_handle,
+            instagram_handle=participant.instagram_handle,
+            mastodon_handle=participant.mastodon_handle,
+            linkedin_url=participant.linkedin_url,
+            facebook_url=participant.facebook_url,
+            admin_url=reverse(
+                "admin:participants_participant_change", args=(participant.id,)
+            ),
+        )
+
+
+def _get_participant(
+    user_id: int | None, conference_id: int
+) -> participants_models.Participant | None:
+    return participants_models.Participant.objects.filter(
+        user_id=user_id, conference_id=conference_id
+    ).first()
+
+
+@strawberry.type
 class ReviewSpeaker:
     id: strawberry.ID
     full_name: str
     gender: str | None
     country: str | None
-    photo_url: str | None
-    bio: str | None
-    website: str | None
-    twitter_handle: str | None
-    instagram_handle: str | None
-    mastodon_handle: str | None
-    linkedin_url: str | None
-    facebook_url: str | None
+    participant: ReviewParticipant | None
     speaker_level: str | None
     previous_talk_video: str | None
-    participant_admin_url: str | None
     grant: SpeakerGrant | None
     proposals_count: int
     max_proposals: int | None
     other_proposals: list[OtherProposal]
+
+    @classmethod
+    def from_proposal(cls, proposal: submissions_models.Submission):
+        speaker = proposal.speaker
+        conference = proposal.conference
+        participant = _get_participant(speaker.id, conference.id)
+        grant = (
+            grants_models.Grant.objects.of_user(speaker.id)
+            .for_conference(conference.id)
+            .first()
+        )
+        speaker_proposals = list(
+            submissions_models.Submission.objects.non_cancelled()
+            .for_conference(conference.id)
+            .of_user(speaker.id)
+            .order_by("created")
+        )
+        country = countries.get(code=speaker.country) if speaker.country else None
+
+        return cls(
+            id=speaker.id,
+            full_name=speaker.full_name,
+            gender=speaker.get_gender_display() if speaker.gender else None,
+            country=country.name if country else None,
+            participant=ReviewParticipant.from_model(participant),
+            speaker_level=participant.get_speaker_level_display()
+            if participant and participant.speaker_level
+            else None,
+            previous_talk_video=participant.previous_talk_video
+            if participant
+            else None,
+            grant=SpeakerGrant(
+                status=grant.get_status_display(),
+                admin_url=reverse("admin:grants_grant_change", args=(grant.id,)),
+            )
+            if grant
+            else None,
+            proposals_count=len(speaker_proposals),
+            max_proposals=conference.max_proposals_per_user,
+            other_proposals=[
+                OtherProposal(id=other.id, title=other.title.localize("en"))
+                for other in speaker_proposals
+                if other.id != proposal.id
+            ],
+        )
 
 
 @strawberry.type
@@ -175,7 +237,7 @@ class ReviewProposal(ReviewItem):
     def from_model(
         cls,
         proposal: submissions_models.Submission,
-        review_session: models.ReviewSession,
+        review_session: reviews_models.ReviewSession,
         user,
     ):
         languages = [language.code for language in proposal.languages.all()]
@@ -188,11 +250,9 @@ class ReviewProposal(ReviewItem):
             my_vote=my_vote,
             title=_in_languages(proposal.title, languages),
             elevator_pitch_html=_in_languages(
-                proposal.elevator_pitch, languages, _markdown_to_html
+                proposal.elevator_pitch, languages, markdown_to_html
             ),
-            abstract_html=_in_languages(
-                proposal.abstract, languages, _markdown_to_html
-            ),
+            abstract_html=_in_languages(proposal.abstract, languages, markdown_to_html),
             notes=proposal.notes,
             tags=[ReviewTag(id=tag.id, name=tag.name) for tag in proposal.tags.all()],
             type=proposal.type.name,
@@ -215,7 +275,7 @@ class ReviewProposal(ReviewItem):
             admin_url=reverse(
                 "admin:submissions_submission_change", args=(proposal.id,)
             ),
-            speaker=_build_speaker(proposal),
+            speaker=ReviewSpeaker.from_proposal(proposal),
         )
 
 
@@ -235,7 +295,7 @@ class PreviousGrant:
 class ReviewGrant(ReviewItem):
     name: str
     full_name: str
-    nationality: str
+    nationality: str | None
     age_group: str | None
     gender: str | None
     occupation: str | None
@@ -245,7 +305,7 @@ class ReviewGrant(ReviewItem):
     needs_funds_for_travel: bool
     country_type: str | None
     departure_country: str | None
-    departure_city: str
+    departure_city: str | None
     why: str
     python_usage: str
     been_to_other_events: str
@@ -254,13 +314,14 @@ class ReviewGrant(ReviewItem):
     form_answers: list[FormAnswer]
     has_sent_proposal: bool
     previous_grants: list[PreviousGrant]
+    participant: ReviewParticipant | None
     admin_url: str
 
     @classmethod
     def from_model(
         cls,
         grant: grants_models.Grant,
-        review_session: models.ReviewSession,
+        review_session: reviews_models.ReviewSession,
         user,
     ):
         votes, my_vote = _build_votes(review_session, grant.id, user)
@@ -321,22 +382,27 @@ class ReviewGrant(ReviewItem):
                 )
                 for previous in previous_grants
             ],
+            participant=ReviewParticipant.from_model(
+                _get_participant(grant.user_id, grant.conference_id)
+            ),
             admin_url=reverse("admin:grants_grant_change", args=(grant.id,)),
         )
 
 
 def _build_votes(
-    review_session: models.ReviewSession, item_id: int, user
+    review_session: reviews_models.ReviewSession, item_id: int, user
 ) -> tuple[list[ReviewVote], MyVote | None]:
     adapter = get_review_adapter(review_session)
     votes = list(
-        models.UserReview.objects.filter(
+        reviews_models.UserReview.objects.filter(
             review_session=review_session, **adapter.get_user_review_filter(item_id)
         )
         .select_related("user", "score")
         .order_by("created")
     )
     my_vote = next((vote for vote in votes if vote.user_id == user.id), None)
+    if adapter.votes_are_blind:
+        votes = [my_vote] if my_vote else []
 
     return (
         [
@@ -369,104 +435,19 @@ def _in_languages(
     )
 
 
-LIST_TAG_WHITESPACE = re.compile(r"\s*(</?(?:ul|ol|li)>)\s*")
-
-
-def _markdown_to_html(text: str) -> str:
-    # Without this, linebreaksbr adds a <br> next to every list tag.
-    html = LIST_TAG_WHITESPACE.sub(r"\1", markdownify(text))
-    return linebreaksbr(html, autoescape=False)
-
-
-def _build_speaker(proposal: submissions_models.Submission) -> ReviewSpeaker:
-    speaker = proposal.speaker
-    conference = proposal.conference
-    participant = participants_models.Participant.objects.filter(
-        user_id=speaker.id, conference_id=conference.id
-    ).first()
-    grant = (
-        grants_models.Grant.objects.of_user(speaker.id)
-        .for_conference(conference.id)
-        .first()
-    )
-    speaker_proposals = list(
-        submissions_models.Submission.objects.non_cancelled()
-        .for_conference(conference.id)
-        .of_user(speaker.id)
-        .order_by("created")
-    )
-    country = countries.get(code=speaker.country) if speaker.country else None
-
-    return ReviewSpeaker(
-        id=speaker.id,
-        full_name=speaker.full_name,
-        gender=speaker.get_gender_display()
-        if speaker.gender and speaker.gender != "not_say"
-        else None,
-        country=country.name if country else None,
-        photo_url=participant.photo_url if participant else None,
-        bio=participant.bio if participant else None,
-        website=participant.website if participant else None,
-        twitter_handle=participant.twitter_handle if participant else None,
-        instagram_handle=participant.instagram_handle if participant else None,
-        mastodon_handle=participant.mastodon_handle if participant else None,
-        linkedin_url=participant.linkedin_url if participant else None,
-        facebook_url=participant.facebook_url if participant else None,
-        speaker_level=participant.get_speaker_level_display()
-        if participant and participant.speaker_level
-        else None,
-        previous_talk_video=participant.previous_talk_video if participant else None,
-        participant_admin_url=reverse(
-            "admin:participants_participant_change", args=(participant.id,)
-        )
-        if participant
-        else None,
-        grant=SpeakerGrant(
-            status=grant.get_status_display(),
-            admin_url=reverse("admin:grants_grant_change", args=(grant.id,)),
-        )
-        if grant
-        else None,
-        proposals_count=len(speaker_proposals),
-        max_proposals=conference.max_proposals_per_user,
-        other_proposals=[
-            OtherProposal(id=other.id, title=other.title.localize("en"))
-            for other in speaker_proposals
-            if other.id != proposal.id
-        ],
-    )
+_REVIEW_ITEM_TYPES = {
+    reviews_models.ReviewSession.SessionType.PROPOSALS: ReviewProposal,
+    reviews_models.ReviewSession.SessionType.GRANTS: ReviewGrant,
+}
 
 
 def get_review_item(
-    review_session: models.ReviewSession, item_id: strawberry.ID, user
+    review_session: reviews_models.ReviewSession, item_id: strawberry.ID, user
 ) -> ReviewProposal | ReviewGrant | None:
-    if review_session.is_proposals_review:
-        proposal = (
-            submissions_models.Submission.objects.non_cancelled()
-            .for_conference(review_session.conference_id)
-            .select_related(
-                "speaker", "conference", "type", "audience_level", "duration"
-            )
-            .prefetch_related(
-                "languages",
-                Prefetch(
-                    "tags",
-                    queryset=submissions_models.SubmissionTag.objects.order_by("name"),
-                ),
-            )
-            .filter(id=item_id)
-            .first()
-        )
-        return (
-            ReviewProposal.from_model(proposal, review_session, user)
-            if proposal
-            else None
-        )
+    item = get_review_adapter(review_session).get_item(review_session, item_id)
+    if not item:
+        return None
 
-    grant = (
-        grants_models.Grant.objects.for_conference(review_session.conference_id)
-        .select_related("conference", "form_answer__form")
-        .filter(id=item_id)
-        .first()
+    return _REVIEW_ITEM_TYPES[review_session.session_type].from_model(
+        item, review_session, user
     )
-    return ReviewGrant.from_model(grant, review_session, user) if grant else None

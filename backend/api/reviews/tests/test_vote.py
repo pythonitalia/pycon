@@ -1,8 +1,8 @@
 import pytest
 
 from conferences.tests.factories import ConferenceFactory
-from reviews.models import UserReview
-from reviews.tests.factories import AvailableScoreOptionFactory, UserReviewFactory
+from reviews import models
+from reviews.tests.factories import AvailableScoreOptionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -22,68 +22,68 @@ def _vote(client, review_session, item, option, **fields):
                 "reviewSessionId": review_session.id,
                 "itemId": item.id,
                 "scoreOptionId": option.id if option else None,
-                "comment": "",
                 **fields,
             }
         },
     )["data"]["vote"]
 
 
-def _item_field(review_session):
-    return "proposal" if review_session.is_proposals_review else "grant"
-
-
 @pytest.mark.parametrize(
-    "private_comment,saved_private_comment",
-    [(None, "Secret"), ("New secret", "New secret")],
+    "fields,saved_comment,saved_private_comment",
+    [
+        ({}, "Old", "Secret"),
+        ({"comment": "New"}, "New", "Secret"),
+        ({"privateComment": "New secret"}, "Old", "New secret"),
+        ({"comment": "", "privateComment": ""}, "", ""),
+    ],
 )
 def test_vote_updates_the_same_vote(
     admin_graphql_api_client,
     make_reviewer,
     make_item,
+    make_vote,
     review_session,
-    private_comment,
+    fields,
+    saved_comment,
     saved_private_comment,
 ):
     reviewer = make_reviewer(review_session.conference)
     item = make_item(review_session)
     no = review_session.availablescoreoption_set.get()
     yes = AvailableScoreOptionFactory(review_session=review_session, numeric_value=2)
-    UserReviewFactory(
-        review_session=review_session,
+    make_vote(
+        review_session,
+        item,
         user=reviewer,
         score=no,
         comment="Old",
         private_comment="Secret",
-        **{_item_field(review_session): item},
     )
     admin_graphql_api_client.force_login(reviewer)
-    fields = {"comment": "New"}
-    if private_comment is not None:
-        fields["privateComment"] = private_comment
 
     result = _vote(admin_graphql_api_client, review_session, item, yes, **fields)
 
     assert result["myVote"] == {
         "scoreOptionId": str(yes.id),
-        "comment": "New",
+        "comment": saved_comment,
         "privateComment": saved_private_comment,
     }
-    vote = UserReview.objects.get()
+    vote = models.UserReview.objects.get()
     assert vote.score == yes
+    assert vote.comment == saved_comment
     assert vote.private_comment == saved_private_comment
 
 
 def test_no_vote_clears_the_score(
-    admin_graphql_api_client, make_reviewer, make_item, review_session
+    admin_graphql_api_client, make_reviewer, make_item, make_vote, review_session
 ):
     reviewer = make_reviewer(review_session.conference)
     item = make_item(review_session)
-    UserReviewFactory(
-        review_session=review_session,
+    make_vote(
+        review_session,
+        item,
         user=reviewer,
         score=review_session.availablescoreoption_set.get(),
-        **{_item_field(review_session): item},
     )
     admin_graphql_api_client.force_login(reviewer)
 
@@ -92,7 +92,7 @@ def test_no_vote_clears_the_score(
     )
 
     assert result["myVote"]["scoreOptionId"] is None
-    assert UserReview.objects.get().score is None
+    assert models.UserReview.objects.get().score is None
 
 
 @pytest.mark.parametrize(
@@ -112,4 +112,4 @@ def test_vote_not_found(
     result = _vote(admin_graphql_api_client, review_session, item, option)
 
     assert result["__typename"] == "NotFound"
-    assert not UserReview.objects.exists()
+    assert not models.UserReview.objects.exists()

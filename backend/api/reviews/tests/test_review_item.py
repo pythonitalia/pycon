@@ -26,7 +26,7 @@ QUERY = """query($sessionId: ID!, $itemId: ID!) {
                 fullName
                 gender
                 country
-                bio
+                participant { bio adminUrl }
                 grant { status }
                 proposalsCount
                 otherProposals { id }
@@ -37,11 +37,14 @@ QUERY = """query($sessionId: ID!, $itemId: ID!) {
             occupation
             grantType
             needVisa
+            nationality
             countryType
             departureCountry
+            departureCity
             why
             hasSentProposal
             previousGrants { conference status }
+            participant { bio adminUrl }
         }
     }
 }"""
@@ -53,20 +56,15 @@ def _review_item(client, review_session, item):
     )
 
 
-@pytest.mark.parametrize(
-    "gender,shown_gender", [("female", "Female"), ("not_say", None)]
-)
 def test_review_proposal(
     admin_graphql_api_client,
     make_reviewer,
     proposals_review_session,
-    gender,
-    shown_gender,
 ):
     review_session = proposals_review_session
     conference = review_session.conference
     reviewer = make_reviewer(conference)
-    speaker = UserFactory(full_name="Ada Lovelace", gender=gender, country="IT")
+    speaker = UserFactory(full_name="Ada Lovelace", gender="not_say", country="IT")
     proposal = SubmissionFactory(
         conference=conference,
         speaker=speaker,
@@ -79,7 +77,7 @@ def test_review_proposal(
     )
     other_proposal = SubmissionFactory(conference=conference, speaker=speaker)
     SubmissionFactory(conference=conference, speaker=speaker, status="cancelled")
-    ParticipantFactory(conference=conference, user=speaker, bio="Hi")
+    participant = ParticipantFactory(conference=conference, user=speaker, bio="Hi")
     GrantFactory(conference=conference, user=speaker, status="approved")
     RankSubmissionFactory(
         submission=proposal,
@@ -121,9 +119,12 @@ def test_review_proposal(
     assert data["isMine"] is False
     assert data["speaker"] == {
         "fullName": "Ada Lovelace",
-        "gender": shown_gender,
+        "gender": "Prefer not to say",
         "country": "Italy",
-        "bio": "Hi",
+        "participant": {
+            "bio": "Hi",
+            "adminUrl": f"/admin/participants/participant/{participant.id}/change/",
+        },
         "grant": {"status": "Approved"},
         "proposalsCount": 2,
         "otherProposals": [{"id": str(other_proposal.id)}],
@@ -168,6 +169,7 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
         why="To learn",
     )
     SubmissionFactory(conference=conference, speaker=applicant)
+    participant = applicant.participants.get(conference=conference)
     earlier_conference = ConferenceFactory(
         name="PyCon 2024", organizer=conference.organizer
     )
@@ -180,6 +182,13 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
         score=review_session.availablescoreoption_set.get(),
         comment="Fine",
         private_comment="Only me",
+    )
+    UserReviewFactory(
+        review_session=review_session,
+        grant=grant,
+        user=UserFactory(),
+        score=None,
+        comment="Someone else",
     )
     admin_graphql_api_client.force_login(reviewer)
 
@@ -200,30 +209,53 @@ def test_review_grant(admin_graphql_api_client, make_reviewer, grants_review_ses
         {"conference": "PyCon 2024", "status": "Approved"}
     ]
     assert data["myVote"]["privateComment"] == "Only me"
-    assert data["votes"][0]["comment"] == "Fine"
+    assert [vote["comment"] for vote in data["votes"]] == ["Fine"]
+    assert data["participant"] == {
+        "bio": participant.bio,
+        "adminUrl": f"/admin/participants/participant/{participant.id}/change/",
+    }
 
 
-def test_item_of_another_conference_is_not_found(
-    admin_graphql_api_client, make_reviewer, make_item, review_session
+def test_review_grant_without_optional_details(
+    admin_graphql_api_client, make_reviewer, grants_review_session
 ):
-    item = make_item(review_session, conference=ConferenceFactory())
+    grant = GrantFactory(
+        conference=grants_review_session.conference,
+        nationality=None,
+        departure_country=None,
+        departure_city=None,
+    )
+    grant.user.participants.all().delete()
+    admin_graphql_api_client.force_login(
+        make_reviewer(grants_review_session.conference)
+    )
+
+    data = _review_item(admin_graphql_api_client, grants_review_session, grant)["data"][
+        "reviewItem"
+    ]
+
+    assert data["nationality"] is None
+    assert data["departureCountry"] is None
+    assert data["departureCity"] is None
+    assert data["participant"] is None
+
+
+@pytest.mark.parametrize(
+    "review_session,item_fields",
+    [
+        ("proposals", lambda: {"conference": ConferenceFactory()}),
+        ("grants", lambda: {"conference": ConferenceFactory()}),
+        ("proposals", lambda: {"status": "cancelled"}),
+    ],
+    indirect=["review_session"],
+)
+def test_item_outside_the_session_is_not_found(
+    admin_graphql_api_client, make_reviewer, make_item, review_session, item_fields
+):
+    item = make_item(review_session, **item_fields())
     admin_graphql_api_client.force_login(make_reviewer(review_session.conference))
 
     response = _review_item(admin_graphql_api_client, review_session, item)
 
     assert not response.get("errors")
-    assert response["data"]["reviewItem"] is None
-
-
-def test_cancelled_proposal_is_not_found(
-    admin_graphql_api_client, make_reviewer, proposals_review_session
-):
-    review_session = proposals_review_session
-    proposal = SubmissionFactory(
-        conference=review_session.conference, status="cancelled"
-    )
-    admin_graphql_api_client.force_login(make_reviewer(review_session.conference))
-
-    response = _review_item(admin_graphql_api_client, review_session, proposal)
-
     assert response["data"]["reviewItem"] is None

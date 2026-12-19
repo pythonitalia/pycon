@@ -1101,7 +1101,7 @@ type ReviewGrant implements ReviewItem {
   myVote: MyVote
   name: String!
   fullName: String!
-  nationality: String!
+  nationality: String
   ageGroup: String
   gender: String
   occupation: String
@@ -1111,7 +1111,7 @@ type ReviewGrant implements ReviewItem {
   needsFundsForTravel: Boolean!
   countryType: String
   departureCountry: String
-  departureCity: String!
+  departureCity: String
   why: String!
   pythonUsage: String!
   beenToOtherEvents: String!
@@ -1120,6 +1120,7 @@ type ReviewGrant implements ReviewItem {
   formAnswers: [FormAnswer!]!
   hasSentProposal: Boolean!
   previousGrants: [PreviousGrant!]!
+  participant: ReviewParticipant
   adminUrl: String!
 }
 
@@ -1128,6 +1129,18 @@ interface ReviewItem {
   isMine: Boolean!
   votes: [ReviewVote!]!
   myVote: MyVote
+}
+
+type ReviewParticipant {
+  photoUrl: String
+  bio: String!
+  website: String!
+  twitterHandle: String!
+  instagramHandle: String!
+  mastodonHandle: String!
+  linkedinUrl: String!
+  facebookUrl: String!
+  adminUrl: String!
 }
 
 type ReviewProposal implements ReviewItem {
@@ -1167,17 +1180,9 @@ type ReviewSpeaker {
   fullName: String!
   gender: String
   country: String
-  photoUrl: String
-  bio: String
-  website: String
-  twitterHandle: String
-  instagramHandle: String
-  mastodonHandle: String
-  linkedinUrl: String
-  facebookUrl: String
+  participant: ReviewParticipant
   speakerLevel: String
   previousTalkVideo: String
-  participantAdminUrl: String
   grant: SpeakerGrant
   proposalsCount: Int!
   maxProposals: Int
@@ -1956,7 +1961,7 @@ input VoteInput {
   reviewSessionId: ID!
   itemId: ID!
   scoreOptionId: ID
-  comment: String!
+  comment: String = null
   privateComment: String = null
 }
 

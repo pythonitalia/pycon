@@ -1,7 +1,7 @@
 import pytest
 
 from conferences.tests.factories import ConferenceFactory
-from reviews.models import UserReview
+from reviews import models
 
 pytestmark = pytest.mark.django_db
 
@@ -77,4 +77,4 @@ def test_refuses_users_who_cannot_review(
     )
 
     assert response["errors"][0]["message"] == "Cannot review this session"
-    assert not UserReview.objects.exists()
+    assert not models.UserReview.objects.exists()

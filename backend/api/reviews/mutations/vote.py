@@ -15,7 +15,7 @@ class VoteInput:
     review_session_id: strawberry.ID
     item_id: strawberry.ID
     score_option_id: strawberry.ID | None
-    comment: str
+    comment: str | None = None
     private_comment: str | None = None
 
 
@@ -40,7 +40,9 @@ def vote(info: strawberry.Info[Context], input: VoteInput) -> VoteResult:
     ):
         return NotFound()
 
-    defaults = {"score": score_option, "comment": input.comment}
+    defaults = {"score": score_option}
+    if input.comment is not None:
+        defaults["comment"] = input.comment
     if input.private_comment is not None:
         defaults["private_comment"] = input.private_comment
 
