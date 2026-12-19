@@ -4,7 +4,7 @@ mutation MoveMediaPartnership($input: MoveMediaPartnershipInput!) {
     ... on MediaPartnershipBoard {
       ...MediaPartnershipBoardFragment
     }
-    ... on MoveMediaPartnershipError {
+    ... on MediaPartnershipBoardError {
       message
     }
   }

@@ -115,7 +115,7 @@ class MediaPartnershipBoardCommunity:
                     partnership.status in models.MediaPartnership.PUBLISHED_STATUSES
                 ),
             )
-            for partnership in self.board_editions
+            for partnership in self.newest_editions
         ]
 
     @strawberry.field
@@ -124,17 +124,17 @@ class MediaPartnershipBoardCommunity:
 
     @strawberry.field
     def last_conference_code(self) -> str:
-        if not self.board_editions:
+        if not self.newest_editions:
             return ""
 
-        return self.board_editions[0].conference.code
+        return self.newest_editions[0].conference.code
 
     @strawberry.field
     def last_status(self) -> MediaPartnershipStatus | None:
-        if not self.board_editions:
+        if not self.newest_editions:
             return None
 
-        return models.MediaPartnership.Status(self.board_editions[0].status)
+        return models.MediaPartnership.Status(self.newest_editions[0].status)
 
 
 @strawberry.type
@@ -157,15 +157,5 @@ class MediaPartnershipBoard:
 
 
 @strawberry.type
-class MoveMediaPartnershipError:
-    message: str
-
-
-@strawberry.type
-class AddMediaPartnershipError:
-    message: str
-
-
-@strawberry.type
-class SendMediaPartnerInvitationError:
+class MediaPartnershipBoardError:
     message: str

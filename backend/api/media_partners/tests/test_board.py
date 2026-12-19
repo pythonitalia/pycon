@@ -49,7 +49,7 @@ MOVE_MUTATION = """mutation Move($input: MoveMediaPartnershipInput!) {
     moveMediaPartnership(input: $input) {
         __typename
         ... on MediaPartnershipBoard { partnerships { communityName status } }
-        ... on MoveMediaPartnershipError { message }
+        ... on MediaPartnershipBoardError { message }
     }
 }"""
 
@@ -297,12 +297,12 @@ def test_a_refused_move_is_an_error_and_changes_nothing(
     ]
 
     assert not_allowed["data"]["moveMediaPartnership"] == {
-        "__typename": "MoveMediaPartnershipError",
+        "__typename": "MediaPartnershipBoardError",
         "message": f"{partnership} cannot go from To contact to "
         "Published on the website",
     }
     not_found = {
-        "__typename": "MoveMediaPartnershipError",
+        "__typename": "MediaPartnershipBoardError",
         "message": "This media partnership is not in this conference.",
     }
     assert other_conference_move["data"]["moveMediaPartnership"] == not_found
@@ -380,7 +380,7 @@ ADD_MUTATION = """mutation Add($input: AddMediaPartnershipInput!) {
             partnerships { communityName status }
             communities { name }
         }
-        ... on AddMediaPartnershipError { message }
+        ... on MediaPartnershipBoardError { message }
     }
 }"""
 
@@ -601,7 +601,7 @@ def test_two_adds_on_an_empty_board_run_one_after_the_other(mocker):
     first.join(timeout=5)
     second.join(timeout=5)
 
-    assert results == {"first": "added", "second": "CannotAddPartnership"}
+    assert results == {"first": "added", "second": "AlreadyInConference"}
     assert MediaPartnership.objects.count() == 1
 
 
@@ -609,7 +609,7 @@ INVITE_MUTATION = """mutation Invite($input: SendMediaPartnerInvitationInput!) {
     sendMediaPartnerInvitation(input: $input) {
         __typename
         ... on MediaPartnershipBoard { partnerships { communityName status } }
-        ... on SendMediaPartnerInvitationError { message }
+        ... on MediaPartnershipBoardError { message }
     }
 }"""
 
