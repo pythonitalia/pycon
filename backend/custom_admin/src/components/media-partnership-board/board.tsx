@@ -10,6 +10,12 @@ import { Column } from "./column";
 import { CommunitiesColumn } from "./communities-column";
 import type { BoardCommunity, Partnership } from "./drag-items";
 import {
+  FilterBar,
+  communityMatches,
+  partnershipMatches,
+  useBoardFilters,
+} from "./filters";
+import {
   MediaPartnershipBoardDocument,
   type MediaPartnershipBoardFragmentFragment,
   useMediaPartnershipBoardSuspenseQuery,
@@ -24,6 +30,9 @@ export const Board = () => {
     errorPolicy: "all",
   });
   const [saveError, setSaveError] = useState<string | null>(null);
+  const { filters, options, update, clear, isFiltering } = useBoardFilters(
+    data?.mediaPartnershipBoard,
+  );
 
   // The board has no id, so Apollo cannot merge a mutation result into the
   // board query on its own.
@@ -76,7 +85,7 @@ export const Board = () => {
     wasEditorOpen.current = isEditorOpen;
   }, [isEditorOpen, refetch]);
 
-  if (error || !data?.mediaPartnershipBoard) {
+  if (error || !data?.mediaPartnershipBoard || !options) {
     return (
       <Text color="red">
         Something went wrong. Make sure you have the right permissions.
@@ -148,8 +157,8 @@ export const Board = () => {
         : null;
     });
 
-  const { statuses, partnerships, communities, canAddPartnerships } =
-    data.mediaPartnershipBoard;
+  const board = data.mediaPartnershipBoard;
+  const { statuses, partnerships, communities, canAddPartnerships } = board;
   const statusLabels = new Map(
     statuses.map((status) => [status.value, status.label]),
   );
@@ -161,6 +170,14 @@ export const Board = () => {
         {isSaving && <Spinner />}
       </Flex>
 
+      <FilterBar
+        options={options}
+        filters={filters}
+        isFiltering={isFiltering}
+        onChange={update}
+        onClear={clear}
+      />
+
       {saveError && (
         <Callout.Root color="red">
           <Callout.Text>{saveError}</Callout.Text>
@@ -170,8 +187,14 @@ export const Board = () => {
       <Flex gap="3" align="start" className="overflow-x-auto pb-4">
         {canAddPartnerships && (
           <CommunitiesColumn
-            communities={communities}
+            communities={communities.filter((community) =>
+              communityMatches(community, filters),
+            )}
+            total={communities.length}
             statusLabels={statusLabels}
+            partnerConferences={board.partnerConferences}
+            filters={filters}
+            onChange={update}
           />
         )}
         {statuses.map((status) => (
@@ -182,6 +205,7 @@ export const Board = () => {
             partnerships={partnerships.filter(
               (partnership) => partnership.status === status.value,
             )}
+            isShown={(partnership) => partnershipMatches(partnership, filters)}
             onMove={move}
             onAdd={add}
             onInvite={invite}
