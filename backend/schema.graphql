@@ -755,6 +755,7 @@ type MediaPartnership {
   communityName: String!
   languageCode: String!
   kind: CommunityKind!
+  assigneeId: ID
   assigneeName: String!
   contactEmails: [String!]!
   allowedStatuses: [MediaPartnershipStatus!]!

@@ -65,6 +65,10 @@ class MediaPartnership:
         return models.Community.Kind(self.community.kind)
 
     @strawberry.field
+    def assignee_id(self) -> strawberry.ID | None:
+        return self.assignee_id
+
+    @strawberry.field
     def assignee_name(self) -> str:
         if self.assignee is None:
             return ""
@@ -120,14 +124,17 @@ class MediaPartnershipBoardCommunity:
 
     @strawberry.field
     def last_conference_code(self) -> str:
-        return self.last_conference or ""
+        if not self.board_editions:
+            return ""
+
+        return self.board_editions[0].conference.code
 
     @strawberry.field
     def last_status(self) -> MediaPartnershipStatus | None:
-        if not self.last_status:
+        if not self.board_editions:
             return None
 
-        return models.MediaPartnership.Status(self.last_status)
+        return models.MediaPartnership.Status(self.board_editions[0].status)
 
 
 @strawberry.type

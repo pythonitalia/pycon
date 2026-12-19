@@ -37,6 +37,7 @@ BOARD_QUERY = """query Board($conferenceId: ID!) {
             communityName
             languageCode
             kind
+            assigneeId
             assigneeName
             contactEmails
             allowedStatuses
@@ -124,6 +125,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "communityName": "PyBari",
             "languageCode": "it",
             "kind": "OTHER",
+            "assigneeId": str(partnership.assignee_id),
             "assigneeName": "Ada Lovelace",
             "contactEmails": ["ada@pybari.it"],
             "allowedStatuses": [
@@ -141,6 +143,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "communityName": "GrUSP",
             "languageCode": "",
             "kind": "DIVERSITY",
+            "assigneeId": None,
             "assigneeName": "",
             "contactEmails": [],
             "allowedStatuses": ["FOLLOW_UP_SENT"],
@@ -530,6 +533,7 @@ def test_adding_needs_permission_to_add_partnerships(
     conference = ConferenceFactory()
     admin_user.admin_conferences.add(conference.id)
     community = CommunityFactory()
+    past = MediaPartnershipFactory(community=community)
     admin_graphql_api_client.force_login(admin_user)
 
     def board():
@@ -548,8 +552,10 @@ def test_adding_needs_permission_to_add_partnerships(
 
     assert board_without_add["canAddPartnerships"] is False
     assert board_without_add["communities"] == []
+    assert board_without_add["partnerConferences"] == []
     assert board_with_add["canAddPartnerships"] is True
     assert board_with_add["communities"][0]["id"] == str(community.id)
+    assert board_with_add["partnerConferences"] == [past.conference.code]
     assert denied["errors"][0]["message"] == "Cannot add media partners"
     assert allowed["data"]["addMediaPartnership"]["__typename"] == (
         "MediaPartnershipBoard"

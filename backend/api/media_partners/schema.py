@@ -49,8 +49,17 @@ def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
                     to_attr="board_editions",
                 )
             )
-            .with_last_edition()
             .order_by(Lower("name"))
+        )
+    partner_conferences = conference_models.Conference.objects.none()
+    if can_add:
+        partner_conferences = (
+            conference_models.Conference.objects.filter(
+                media_partnerships__isnull=False
+            )
+            .exclude(id=conference_id)
+            .distinct()
+            .order_by(*newest_first())
         )
     return MediaPartnershipBoard(
         statuses=[
@@ -65,15 +74,7 @@ def _board(info: Info, conference_id: strawberry.ID) -> MediaPartnershipBoard:
         ],
         partnerships=list(partnerships),
         communities=list(communities),
-        partner_conferences=list(
-            conference_models.Conference.objects.filter(
-                media_partnerships__isnull=False
-            )
-            .exclude(id=conference_id)
-            .distinct()
-            .order_by(*newest_first())
-            .values_list("code", flat=True)
-        ),
+        partner_conferences=list(partner_conferences.values_list("code", flat=True)),
         can_add_partnerships=can_add,
     )
 

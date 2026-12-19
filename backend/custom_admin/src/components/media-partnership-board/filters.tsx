@@ -37,25 +37,26 @@ const readFilters = (): BoardFilters => {
 
 const writeFilters = (filters: BoardFilters) => {
   const params = new URLSearchParams(window.location.search);
-  const values: Record<string, string> = {
+  const values: Record<string, string | null> = {
     kind: filters.kind,
     language: filters.language,
     assignee: filters.assignee,
     partner_in: filters.partnerIn,
-    published_only: filters.publishedOnly ? "1" : ALL,
+    published_only: filters.publishedOnly ? "1" : null,
   };
   for (const [name, value] of Object.entries(values)) {
-    if (value === ALL) {
+    if (value === null || value === ALL) {
       params.delete(name);
     } else {
       params.set(name, value);
     }
   }
   const query = params.toString();
+  const { pathname, hash } = window.location;
   window.history.replaceState(
     null,
     "",
-    `${window.location.pathname}${query ? `?${query}` : ""}`,
+    `${pathname}${query ? `?${query}` : ""}${hash}`,
   );
 };
 
@@ -68,23 +69,31 @@ export type FilterOptions = {
   partnerConferences: string[];
 };
 
-const unique = (values: string[]) =>
-  [...new Set(values.filter(Boolean))].sort();
+const byLabel = (a: Option, b: Option) => a[1].localeCompare(b[1]);
 
 const filterOptions = (
   board: MediaPartnershipBoardFragmentFragment,
 ): FilterOptions => ({
   kinds: board.kinds.map((kind) => [kind.value, kind.label]),
-  languages: unique(
-    [...board.partnerships, ...board.communities].map(
-      (item) => item.languageCode,
+  languages: [
+    ...new Map(
+      [...board.partnerships, ...board.communities]
+        .filter((item) => item.languageCode)
+        .map((item) => [item.languageCode, item.languageCode.toUpperCase()]),
     ),
-  ).map((code) => [code, code.toUpperCase()]),
+  ].sort(byLabel),
   assignees: [
     [UNASSIGNED, "Unassigned"],
-    ...unique(
-      board.partnerships.map((partnership) => partnership.assigneeName),
-    ).map((name): Option => [name, name]),
+    ...[
+      ...new Map(
+        board.partnerships
+          .filter((partnership) => partnership.assigneeId)
+          .map((partnership) => [
+            String(partnership.assigneeId),
+            partnership.assigneeName,
+          ]),
+      ),
+    ].sort(byLabel),
   ],
   partnerConferences: board.partnerConferences,
 });
@@ -115,10 +124,18 @@ export const useBoardFilters = (
   const [requested, setRequested] = useState(readFilters);
   const options = board ? filterOptions(board) : null;
   const filters = options ? validFilters(requested, options) : requested;
-  const urlKey = JSON.stringify(filters);
+  const filtersKey = JSON.stringify(filters);
 
   // filters is a new object on every render, so the effect keys on its JSON.
-  useEffect(() => writeFilters(JSON.parse(urlKey)), [urlKey]);
+  // A dropped value leaves the state too: it must not come back when a later
+  // reload adds its option.
+  useEffect(() => {
+    const valid: BoardFilters = JSON.parse(filtersKey);
+    setRequested((current) =>
+      JSON.stringify(current) === filtersKey ? current : valid,
+    );
+    writeFilters(valid);
+  }, [filtersKey]);
 
   const update = (change: Partial<BoardFilters>) => {
     const next = { ...filters, ...change };
@@ -151,8 +168,8 @@ export const partnershipMatches = (
   matchesCommon(partnership, filters) &&
   (filters.assignee === ALL ||
     (filters.assignee === UNASSIGNED
-      ? !partnership.assigneeName
-      : partnership.assigneeName === filters.assignee));
+      ? !partnership.assigneeId
+      : partnership.assigneeId === filters.assignee));
 
 export const communityMatches = (
   community: BoardCommunity,
