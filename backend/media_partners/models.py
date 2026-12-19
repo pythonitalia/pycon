@@ -135,13 +135,14 @@ class CommunityContact(models.Model):
 
 
 class MediaPartnershipStatus(models.TextChoices):
+    # The board shows one column per status, in this order.
     TO_CONTACT = "to_contact", _("To contact")
     CONTACTED = "contacted", _("Contacted")
-    ACCEPTED = "accepted", _("Accepted")
-    DECLINED = "declined", _("Declined")
     NO_REPLY = "no_reply", _("No reply")
+    ACCEPTED = "accepted", _("Accepted")
     PUBLISHED = "published", _("Published on the website")
     FOLLOW_UP_SENT = "follow_up_sent", _("Follow-up sent")
+    DECLINED = "declined", _("Declined")
 
 
 class MediaPartnership(TimeStampedModel):
