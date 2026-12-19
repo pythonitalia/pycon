@@ -17,6 +17,7 @@ from custom_admin.audit import (
     create_addition_admin_log_entry,
     create_change_admin_log_entry,
 )
+from media_partners.board import transition_partnership
 from media_partners.invitations import InvitationError, send_invitation
 from media_partners.models import (
     Community,
@@ -247,7 +248,9 @@ def _make_transition_action(status):
         moved = 0
         for partnership in queryset:
             try:
-                partnership.transition_to(status, changed_by=request.user)
+                transition_partnership(
+                    partnership, status=status, changed_by=request.user
+                )
             except InvalidStatusTransition as e:
                 messages.error(request, str(e))
                 continue

@@ -55,17 +55,22 @@ def test_transition_actions_move_only_partnerships_that_can_move(
     rf, mocker, admin_user, action, from_status, to_status
 ):
     mock_messages = mocker.patch("media_partners.admin.messages")
-    movable = MediaPartnershipFactory.create_batch(2, status=from_status)
+    movable = MediaPartnershipFactory.create_batch(2, status=from_status, position=5)
+    waiting = MediaPartnershipFactory(
+        conference=movable[0].conference, status=to_status, position=0
+    )
     stuck = MediaPartnershipFactory(status=Status.FOLLOW_UP_SENT)
     request = rf.get("/")
     request.user = admin_user
 
-    action(None, request, MediaPartnership.objects.all())
+    action(None, request, MediaPartnership.objects.exclude(pk=waiting.pk))
 
     for partnership in movable:
         partnership.refresh_from_db()
         assert partnership.status == to_status
         assert LogEntry.objects.get(object_id=str(partnership.pk)).user == admin_user
+    waiting.refresh_from_db()
+    assert (movable[0].position, waiting.position) == (0, 1)
     stuck.refresh_from_db()
     assert stuck.status == Status.FOLLOW_UP_SENT
     mock_messages.error.assert_called_once()

@@ -13,7 +13,13 @@ from media_partners.board import (
     move_partnership,
 )
 from media_partners.models import MediaPartnership
-from media_partners.tests.factories import CommunityFactory, MediaPartnershipFactory
+from media_partners.tests.factories import (
+    CommunityContactFactory,
+    CommunityFactory,
+    MediaPartnershipFactory,
+)
+from notifications.models import EmailTemplateIdentifier
+from notifications.tests.factories import EmailTemplateFactory
 from users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -30,6 +36,7 @@ BOARD_QUERY = """query Board($conferenceId: ID!) {
             communityName
             languageCode
             assigneeName
+            contactEmails
             allowedStatuses
         }
     }
@@ -79,6 +86,8 @@ def test_board_lists_the_partnerships_of_the_conference(
         assignee=UserFactory(full_name="Ada Lovelace", is_staff=True),
         status=Status.CONTACTED,
     )
+    CommunityContactFactory(community=partnership.community, email="ada@pybari.it")
+    CommunityContactFactory(community=partnership.community, email="")
     unassigned = MediaPartnershipFactory(
         conference=conference,
         community=CommunityFactory(name="GrUSP", language=None),
@@ -111,6 +120,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "communityName": "PyBari",
             "languageCode": "it",
             "assigneeName": "Ada Lovelace",
+            "contactEmails": ["ada@pybari.it"],
             "allowedStatuses": [
                 "ACCEPTED",
                 "CONTACTED",
@@ -126,6 +136,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "communityName": "GrUSP",
             "languageCode": "",
             "assigneeName": "",
+            "contactEmails": [],
             "allowedStatuses": ["FOLLOW_UP_SENT"],
         },
     ]
@@ -535,3 +546,81 @@ def test_two_adds_on_an_empty_board_run_one_after_the_other(mocker):
 
     assert results == {"first": "added", "second": "CannotAddPartnership"}
     assert MediaPartnership.objects.count() == 1
+
+
+INVITE_MUTATION = """mutation Invite($input: SendMediaPartnerInvitationInput!) {
+    sendMediaPartnerInvitation(input: $input) {
+        __typename
+        ... on MediaPartnershipBoard { partnerships { communityName status } }
+        ... on SendMediaPartnerInvitationError { message }
+    }
+}"""
+
+
+def _invite(client, conference_id, partnership_id):
+    return client.query(
+        INVITE_MUTATION,
+        variables={"input": {"conferenceId": conference_id, "id": partnership_id}},
+    )
+
+
+def test_sending_the_invitation_moves_the_card_to_the_top_of_contacted(
+    admin_graphql_api_client, admin_superuser, sent_emails
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    EmailTemplateFactory(
+        conference=conference,
+        identifier=EmailTemplateIdentifier.media_partner_invitation,
+    )
+    MediaPartnershipFactory(
+        conference=conference,
+        community=CommunityFactory(name="GrUSP"),
+        status=Status.CONTACTED,
+    )
+    pybari = MediaPartnershipFactory(
+        conference=conference, community=CommunityFactory(name="PyBari"), position=2
+    )
+    CommunityContactFactory(community=pybari.community, email="ada@pybari.it")
+
+    resp = _invite(admin_graphql_api_client, conference.id, pybari.id)
+
+    assert not resp.get("errors")
+    assert resp["data"]["sendMediaPartnerInvitation"]["partnerships"] == [
+        {"communityName": "PyBari", "status": "CONTACTED"},
+        {"communityName": "GrUSP", "status": "CONTACTED"},
+    ]
+    assert sent_emails().get().recipient_email == "ada@pybari.it"
+
+
+def test_an_invitation_that_cannot_be_sent_is_an_error(
+    admin_graphql_api_client, admin_superuser, sent_emails
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    no_contacts = MediaPartnershipFactory(community=CommunityFactory(name="PyBari"))
+    accepted = MediaPartnershipFactory(
+        conference=no_contacts.conference, status=Status.ACCEPTED
+    )
+    CommunityContactFactory(community=accepted.community)
+    EmailTemplateFactory(
+        conference=no_contacts.conference,
+        identifier=EmailTemplateIdentifier.media_partner_invitation,
+    )
+    elsewhere = MediaPartnershipFactory()
+    conference_id = no_contacts.conference_id
+
+    messages = [
+        _invite(admin_graphql_api_client, conference_id, partnership_id)["data"][
+            "sendMediaPartnerInvitation"
+        ]["message"]
+        for partnership_id in [no_contacts.id, accepted.id, elsewhere.id, "²"]
+    ]
+
+    not_found = "This media partnership is not in this conference."
+    assert messages == [
+        "PyBari has no contact with an email.",
+        f"{accepted} cannot go from Accepted to Contacted",
+        not_found,
+        not_found,
+    ]
+    assert not sent_emails().exists()

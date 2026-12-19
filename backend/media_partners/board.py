@@ -27,6 +27,19 @@ def move_partnership(
         _place(partnership, status=status, position=position)
 
 
+def transition_partnership(
+    partnership: MediaPartnership,
+    *,
+    status: MediaPartnershipStatus,
+    changed_by: User,
+) -> None:
+    with transaction.atomic():
+        _lock_board(partnership.conference_id)
+        partnership.refresh_from_db(fields=["position"])
+        partnership.transition_to(status, changed_by=changed_by)
+        _place(partnership, status=status, position=0)
+
+
 def add_partnership(
     *,
     conference: Conference,

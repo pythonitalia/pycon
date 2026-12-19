@@ -36,7 +36,12 @@ def test_invitation_goes_to_every_contact_email_and_marks_contacted(
     community = CommunityFactory(name="PyBari", language=LanguageFactory(code="it"))
     CommunityContactFactory(community=community, name="Ada", email="ada@example.org")
     CommunityContactFactory(community=community, name="Grace", email="")
-    partnership = MediaPartnershipFactory(conference=conference, community=community)
+    partnership = MediaPartnershipFactory(
+        conference=conference, community=community, position=3
+    )
+    contacted = MediaPartnershipFactory(
+        conference=conference, status=Status.CONTACTED, position=0
+    )
     invitation_template(conference)
 
     send_invitation(partnership, sent_by=admin_user)
@@ -47,6 +52,9 @@ def test_invitation_goes_to_every_contact_email_and_marks_contacted(
     assert email.placeholders["contact_name"] == "Ada"
     assert email.placeholders["language"] == "it"
     assert partnership.status == Status.CONTACTED
+    assert list(
+        MediaPartnership.objects.filter(status=Status.CONTACTED).order_by("position")
+    ) == [partnership, contacted]
     assert LogEntry.objects.get().user == admin_user
 
 
