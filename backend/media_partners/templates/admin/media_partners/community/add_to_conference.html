@@ -13,7 +13,7 @@
 {% block content %}
     <p>
         These communities get a partnership in the conference you choose, with status
-        "To contact". Communities already in it, or marked as not to contact, are skipped.
+        "To contact". Communities already in it and inactive communities are skipped.
     </p>
     <ul>
         {% for community in communities %}<li>{{ community }}</li>{% endfor %}

@@ -145,6 +145,10 @@ def test_community_list_shows_the_last_edition(rf, admin_user):
         ),
         status=Status.DECLINED,
     )
+    MediaPartnershipFactory(
+        community=community,
+        conference=ConferenceFactory(code="undated", start=None, end=None),
+    )
     never_partner = CommunityFactory()
     model_admin = CommunityAdmin(Community, site)
     request = rf.get("/")
@@ -189,8 +193,7 @@ def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_use
     assert LogEntry.objects.get().user == admin_user
     mock_messages.success.assert_called_once_with(
         request,
-        "Added 1 community to pycon2027. Skipped 1 already in it "
-        "and 1 marked as not to contact.",
+        "Added 1 community to pycon2027. Skipped: 1 already in it, 1 inactive.",
     )
 
 
