@@ -1,13 +1,19 @@
+from datetime import UTC, datetime
+
 import pytest
 from django.contrib.admin import site
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
+from django.template.response import TemplateResponse
 from django.urls import reverse
 
+from conferences.tests.factories import ConferenceFactory
 from media_partners.admin import (
     AssignedToMeFilter,
     CommunityAdmin,
     MediaPartnershipAdmin,
+    NotInConferenceFilter,
+    add_to_conference,
     assign_to_me,
     mark_as_accepted,
     mark_as_contacted,
@@ -121,3 +127,103 @@ def test_community_autocomplete_offers_only_active_communities(rf):
         active,
         inactive,
     }
+
+
+def test_community_list_shows_the_last_edition(rf, admin_user):
+    community = CommunityFactory()
+    MediaPartnershipFactory(
+        community=community,
+        conference=ConferenceFactory(
+            code="old", start=datetime(2025, 5, 1, tzinfo=UTC)
+        ),
+        status=Status.PUBLISHED,
+    )
+    MediaPartnershipFactory(
+        community=community,
+        conference=ConferenceFactory(
+            code="new", start=datetime(2026, 5, 1, tzinfo=UTC)
+        ),
+        status=Status.DECLINED,
+    )
+    MediaPartnershipFactory(
+        community=community,
+        conference=ConferenceFactory(code="undated", start=None, end=None),
+    )
+    never_partner = CommunityFactory()
+    model_admin = CommunityAdmin(Community, site)
+    request = rf.get("/")
+    request.user = admin_user
+
+    rows = {c: model_admin.last_edition(c) for c in model_admin.get_queryset(request)}
+
+    assert rows == {community: "new: Declined", never_partner: "-"}
+
+
+def test_not_in_conference_filter(rf, admin_user):
+    partnership = MediaPartnershipFactory()
+    other = CommunityFactory()
+    request = rf.get("/")
+    request.user = admin_user
+
+    list_filter = NotInConferenceFilter(
+        request,
+        {"not_in_conference": [str(partnership.conference_id)]},
+        Community,
+        None,
+    )
+
+    assert set(list_filter.queryset(request, Community.objects.all())) == {other}
+
+
+def test_add_to_conference_creates_to_contact_partnerships(rf, mocker, admin_user):
+    mock_messages = mocker.patch("media_partners.admin.messages")
+    conference = ConferenceFactory(code="pycon2027")
+    new = CommunityFactory()
+    already_in = MediaPartnershipFactory(conference=conference, status=Status.ACCEPTED)
+    CommunityFactory(is_active=False)
+    request = rf.post("/", {"apply": "1", "conference": conference.pk})
+    request.user = admin_user
+
+    add_to_conference(CommunityAdmin(Community, site), request, Community.objects.all())
+
+    assert set(MediaPartnership.objects.values_list("community", "status")) == {
+        (new.id, Status.TO_CONTACT),
+        (already_in.community_id, Status.ACCEPTED),
+    }
+    assert LogEntry.objects.get().user == admin_user
+    mock_messages.success.assert_called_once_with(
+        request,
+        "Added 1 community to pycon2027. Skipped: 1 already in it, 1 inactive.",
+    )
+
+
+@pytest.mark.parametrize("data", [{}, {"apply": "1"}])
+def test_add_to_conference_asks_for_the_conference_first(rf, admin_user, data):
+    CommunityFactory()
+    request = rf.post("/", data)
+    request.user = admin_user
+
+    response = add_to_conference(
+        CommunityAdmin(Community, site), request, Community.objects.all()
+    )
+
+    assert isinstance(response, TemplateResponse)
+    assert not MediaPartnership.objects.exists()
+
+
+def test_add_to_conference_needs_permission_to_add_partnerships(rf):
+    model_admin = CommunityAdmin(Community, site)
+
+    def actions_for(*codenames):
+        user = UserFactory(is_staff=True)
+        user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="media_partners", codename__in=codenames
+            )
+        )
+        request = rf.get("/")
+        request.user = user
+        return set(model_admin.get_actions(request))
+
+    assert "add_to_conference" in actions_for("view_community", "add_mediapartnership")
+    assert "add_to_conference" not in actions_for("view_community", "change_community")

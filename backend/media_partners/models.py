@@ -44,6 +44,11 @@ class Community(TimeStampedModel):
         blank=True,
         help_text=_("Longer name used internally, e.g. Python Milano for PyMI."),
     )
+    description = models.TextField(
+        _("description"),
+        blank=True,
+        help_text=_("What the community is and who it reaches."),
+    )
     kind = models.CharField(
         _("kind"), max_length=30, choices=Kind.choices, default=Kind.OTHER
     )
