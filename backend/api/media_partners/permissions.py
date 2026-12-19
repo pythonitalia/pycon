@@ -15,6 +15,9 @@ class CanEditMediaPartners(BasePermission):
         conference_id = kwargs.get(
             "conference_id", input.conference_id if input else None
         )
+        if not str(conference_id).isdigit():
+            return False
+
         conference = Conference.objects.filter(id=conference_id).first()
         if conference is None:
             return False

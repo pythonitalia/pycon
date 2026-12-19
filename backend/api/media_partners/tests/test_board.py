@@ -26,16 +26,20 @@ BOARD_QUERY = """query Board($conferenceId: ID!) {
 }"""
 
 MOVE_MUTATION = """mutation Move($input: MoveMediaPartnershipInput!) {
-    moveMediaPartnership(input: $input) { id status position }
+    moveMediaPartnership(input: $input) {
+        __typename
+        ... on MediaPartnership { id status position }
+        ... on MoveMediaPartnershipError { message }
+    }
 }"""
 
 
-def _move(client, partnership, status, position):
+def _move(client, partnership, status, position, conference_id=None):
     return client.query(
         MOVE_MUTATION,
         variables={
             "input": {
-                "conferenceId": partnership.conference_id,
+                "conferenceId": conference_id or partnership.conference_id,
                 "id": partnership.id,
                 "status": status,
                 "position": position,
@@ -73,16 +77,16 @@ def test_board_lists_the_partnerships_of_the_conference(
 
     assert not resp.get("errors")
     board = resp["data"]["mediaPartnershipBoard"]
-    assert board["statuses"][0] == {"value": "to_contact", "label": "To contact"}
+    assert board["statuses"][0] == {"value": "TO_CONTACT", "label": "To contact"}
     assert board["partnerships"] == [
         {
             "id": str(partnership.id),
-            "status": "contacted",
+            "status": "CONTACTED",
             "position": 0,
             "communityName": "PyBari",
             "languageCode": "it",
             "assigneeName": "Ada Lovelace",
-            "allowedStatuses": ["accepted", "declined", "no_reply", "to_contact"],
+            "allowedStatuses": ["ACCEPTED", "DECLINED", "NO_REPLY", "TO_CONTACT"],
         }
     ]
 
@@ -96,7 +100,7 @@ def test_board_needs_permission_to_change_media_partnerships(
     board = admin_graphql_api_client.query(
         BOARD_QUERY, variables={"conferenceId": partnership.conference_id}
     )
-    move = _move(admin_graphql_api_client, partnership, "contacted", 0)
+    move = _move(admin_graphql_api_client, partnership, "CONTACTED", 0)
 
     assert board["errors"][0]["message"] == "Cannot edit media partners"
     assert move["errors"][0]["message"] == "Cannot edit media partners"
@@ -120,28 +124,63 @@ def test_moving_a_card_changes_status_and_order(
         conference=conference, community=CommunityFactory(name="PyBari")
     )
 
-    resp = _move(admin_graphql_api_client, pybari, "contacted", 1)
+    resp = _move(admin_graphql_api_client, pybari, "CONTACTED", 1)
 
     assert not resp.get("errors")
-    assert resp["data"]["moveMediaPartnership"]["status"] == "contacted"
+    assert resp["data"]["moveMediaPartnership"]["status"] == "CONTACTED"
     assert _column(conference, Status.CONTACTED) == ["GrUSP", "PyBari", "PyRoma"]
     assert _column(conference, Status.TO_CONTACT) == []
 
-    resp = _move(admin_graphql_api_client, pybari, "contacted", 0)
+    resp = _move(admin_graphql_api_client, pybari, "CONTACTED", 0)
 
     assert _column(conference, Status.CONTACTED) == ["PyBari", "GrUSP", "PyRoma"]
 
 
-@pytest.mark.parametrize("status", ["published", "not_a_status"])
-def test_a_move_the_status_rules_do_not_allow_changes_nothing(
-    admin_graphql_api_client, admin_superuser, status
+@pytest.mark.parametrize(
+    ("position", "order"),
+    [(-1, ["PyBari", "GrUSP", "PyRoma"]), (99, ["GrUSP", "PyRoma", "PyBari"])],
+)
+def test_a_position_out_of_range_goes_to_the_nearest_end(
+    admin_graphql_api_client, admin_superuser, position, order
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    for index, name in enumerate(["GrUSP", "PyRoma", "PyBari"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            position=index,
+        )
+    pybari = MediaPartnership.objects.get(community__name="PyBari")
+
+    _move(admin_graphql_api_client, pybari, "TO_CONTACT", position)
+
+    assert _column(conference, Status.TO_CONTACT) == order
+
+
+def test_a_refused_move_is_an_error_and_changes_nothing(
+    admin_graphql_api_client, admin_superuser
 ):
     admin_graphql_api_client.force_login(admin_superuser)
     partnership = MediaPartnershipFactory(position=3)
+    other_conference = ConferenceFactory()
 
-    resp = _move(admin_graphql_api_client, partnership, status, 0)
+    not_allowed = _move(admin_graphql_api_client, partnership, "PUBLISHED", 0)
+    other_conference_move = _move(
+        admin_graphql_api_client,
+        partnership,
+        "CONTACTED",
+        0,
+        conference_id=other_conference.id,
+    )
 
-    assert resp["errors"]
+    assert not_allowed["data"]["moveMediaPartnership"]["__typename"] == (
+        "MoveMediaPartnershipError"
+    )
+    assert other_conference_move["data"]["moveMediaPartnership"] == {
+        "__typename": "MoveMediaPartnershipError",
+        "message": "This media partnership is not in this conference.",
+    }
     partnership.refresh_from_db()
     assert partnership.status == Status.TO_CONTACT
     assert partnership.position == 3

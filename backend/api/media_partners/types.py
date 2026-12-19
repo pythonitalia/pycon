@@ -26,16 +26,19 @@ class MediaPartner:
         return info.context.request.build_absolute_uri(logo.url)
 
 
+MediaPartnershipStatus = strawberry.enum(models.MediaPartnershipStatus)
+
+
 @strawberry.type
 class MediaPartnershipStatusColumn:
-    value: str
+    value: MediaPartnershipStatus
     label: str
 
 
 @strawberry_django.type(models.MediaPartnership)
 class MediaPartnership:
     id: strawberry.auto
-    status: str
+    status: MediaPartnershipStatus
     position: strawberry.auto
     notes: strawberry.auto
 
@@ -56,7 +59,7 @@ class MediaPartnership:
         return self.assignee.full_name or self.assignee.email
 
     @strawberry.field
-    def allowed_statuses(self) -> list[str]:
+    def allowed_statuses(self) -> list[MediaPartnershipStatus]:
         return sorted(self.ALLOWED_TRANSITIONS[self.status])
 
 
@@ -64,3 +67,8 @@ class MediaPartnership:
 class MediaPartnershipBoard:
     statuses: list[MediaPartnershipStatusColumn]
     partnerships: list[MediaPartnership]
+
+
+@strawberry.type
+class MoveMediaPartnershipError:
+    message: str

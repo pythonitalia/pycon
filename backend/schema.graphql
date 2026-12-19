@@ -725,13 +725,13 @@ type MediaPartner {
 
 type MediaPartnership {
   id: ID!
-  status: String!
+  status: MediaPartnershipStatus!
   position: Int!
   notes: String!
   communityName: String!
   languageCode: String!
   assigneeName: String!
-  allowedStatuses: [String!]!
+  allowedStatuses: [MediaPartnershipStatus!]!
 }
 
 type MediaPartnershipBoard {
@@ -739,8 +739,18 @@ type MediaPartnershipBoard {
   partnerships: [MediaPartnership!]!
 }
 
+enum MediaPartnershipStatus {
+  TO_CONTACT
+  CONTACTED
+  ACCEPTED
+  DECLINED
+  NO_REPLY
+  PUBLISHED
+  FOLLOW_UP_SENT
+}
+
 type MediaPartnershipStatusColumn {
-  value: String!
+  value: MediaPartnershipStatus!
   label: String!
 }
 
@@ -755,12 +765,18 @@ type MenuLink {
   isPrimary: Boolean!
 }
 
+type MoveMediaPartnershipError {
+  message: String!
+}
+
 input MoveMediaPartnershipInput {
   conferenceId: ID!
   id: ID!
-  status: String!
+  status: MediaPartnershipStatus!
   position: Int!
 }
+
+union MoveMediaPartnershipResult = MediaPartnership | MoveMediaPartnershipError
 
 input MultiLingualInput {
   en: String! = ""
@@ -808,7 +824,7 @@ type Mutation {
   sendSponsorLead(input: SendSponsorLeadInput!): SendSponsorLeadOutput!
   updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
-  moveMediaPartnership(input: MoveMediaPartnershipInput!): MediaPartnership!
+  moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
 }
 
 type NewsArticle {
