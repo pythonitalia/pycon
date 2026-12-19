@@ -1,9 +1,17 @@
+import re
+import unicodedata
+
 from django.db import migrations
 from django.db.models.functions import Lower
 
-from media_partners.names import name_key
-
 MEDIA_PARTNER_LEVELS = ["media partners", "partners", "partner"]
+
+
+# Frozen copy of media_partners.names.name_key: a migration must not change
+# when app code does.
+def name_key(name):
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", ascii_name.lower().replace("python", "py"))
 
 
 def copy_media_partner_sponsors(apps, schema_editor):
@@ -14,6 +22,8 @@ def copy_media_partner_sponsors(apps, schema_editor):
     levels = (
         SponsorLevel.objects.annotate(lower_name=Lower("name"))
         .filter(lower_name__in=MEDIA_PARTNER_LEVELS)
+        # The newest edition seeds the community, older ones become overrides.
+        .order_by("-conference__start")
         .prefetch_related("sponsors")
     )
 

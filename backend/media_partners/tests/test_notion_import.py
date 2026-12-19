@@ -44,18 +44,22 @@ def notion_csv(*rows):
 
 
 @pytest.fixture
-def import_notion(client, admin_superuser, mocker):
+def superuser_client(client, admin_superuser, mocker):
     mocker.patch(
         "custom_admin.template_backends.AstroContentLoader.get_contents",
         return_value="{% block content %}{% endblock %}",
     )
     client.force_login(admin_superuser)
+    return client
 
+
+@pytest.fixture
+def import_notion(superuser_client):
     def run(conference, *rows, dry_run=False):
         data = {"conference": conference.pk, "csv_file": notion_csv(*rows)}
         if dry_run:
             data["dry_run"] = "on"
-        response = client.post(IMPORT_URL, data)
+        response = superuser_client.post(IMPORT_URL, data)
         assert response.status_code == 200
         return response.context["report"]
 
@@ -191,17 +195,65 @@ def test_contacts_are_split_and_what_cannot_be_parsed_goes_in_the_notes(
 
 def test_url_names_and_do_not_contact_rows(import_notion):
     conference = ConferenceFactory()
+    long_url = f"https://{'a' * 250}.org"
 
-    import_notion(
+    report = import_notion(
         conference,
         {"Community": "https://www.assintel.it/soci/"},
         {"Community": "Data Pizza", "Da contattare per primi": "NON CONTATTARE"},
+        {"Community": "https://"},
+        {"Community": "https://"},
+        {"Community": long_url},
     )
 
     assintel = Community.objects.get(name="assintel.it")
     assert assintel.website == "https://www.assintel.it/soci/"
     assert assintel.is_active
     assert not Community.objects.get(name="Data Pizza").is_active
+    assert Community.objects.get(name__startswith="aaa").website == ""
+    assert report.count("Skipped, no name: https://") == 2
+    assert set(MediaPartnership.objects.values_list("community__name", flat=True)) == {
+        "assintel.it",
+        long_url.removeprefix("https://")[:200],
+    }
+
+
+def test_reimport_fills_in_the_email_of_a_contact_known_by_name(import_notion):
+    conference = ConferenceFactory()
+
+    import_notion(conference, {"Community": "GrUSP", "Nome contatto": "Ada"})
+    import_notion(
+        conference,
+        {"Community": "GrUSP", "Nome contatto": "Ada", "Email": "ada@example.org"},
+    )
+
+    community = Community.objects.get()
+    assert list(community.contacts.values_list("name", "email")) == [
+        ("Ada", "ada@example.org")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        ("Community\nKäse".encode("latin-1"), "Save the CSV as UTF-8"),
+        (b"Name\nGrUSP", "The CSV has no Community column."),
+    ],
+)
+def test_a_bad_csv_is_a_form_error(superuser_client, content, error):
+    conference = ConferenceFactory()
+
+    response = superuser_client.post(
+        IMPORT_URL,
+        {
+            "conference": conference.pk,
+            "csv_file": SimpleUploadedFile("notion.csv", content),
+        },
+    )
+
+    assert response.status_code == 200
+    assert error in response.context["form"].errors["csv_file"][0]
+    assert not Community.objects.exists()
 
 
 def test_dry_run_reports_the_matches_and_saves_nothing(import_notion):

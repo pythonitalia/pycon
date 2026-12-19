@@ -112,6 +112,22 @@ class NotionImportForm(forms.Form):
         help_text="Show what would be imported without saving anything.",
     )
 
+    def clean_csv_file(self):
+        try:
+            text = self.cleaned_data["csv_file"].read().decode("utf-8-sig")
+            rows = list(csv.DictReader(io.StringIO(text)))
+        except UnicodeDecodeError as e:
+            raise forms.ValidationError(
+                "Save the CSV as UTF-8 and upload it again."
+            ) from e
+        except csv.Error as e:
+            raise forms.ValidationError(f"This is not a valid CSV: {e}") from e
+
+        if rows and "Community" not in rows[0]:
+            raise forms.ValidationError("The CSV has no Community column.")
+
+        return rows
+
 
 @admin.register(MediaPartnership)
 class MediaPartnershipAdmin(admin.ModelAdmin):
@@ -153,14 +169,15 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
             raise PermissionDenied
 
         form = NotionImportForm(request.POST or None, request.FILES or None)
-        report = None
+        report = dry_run = None
         if request.method == "POST" and form.is_valid():
             data = form.cleaned_data
-            text = data["csv_file"].read().decode("utf-8-sig")
-            rows = list(csv.DictReader(io.StringIO(text)))
+            dry_run = data["dry_run"]
             with transaction.atomic():
-                report = sorted(import_notion_rows(data["conference"], rows))
-                if data["dry_run"]:
+                report = sorted(
+                    import_notion_rows(data["conference"], data["csv_file"])
+                )
+                if dry_run:
                     transaction.set_rollback(True)
 
         return TemplateResponse(
@@ -172,6 +189,6 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
                 "opts": self.model._meta,
                 "form": form,
                 "report": report,
-                "dry_run": form.cleaned_data.get("dry_run") if report else None,
+                "dry_run": dry_run,
             },
         )

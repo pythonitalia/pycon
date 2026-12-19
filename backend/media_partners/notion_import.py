@@ -21,12 +21,20 @@ def import_notion_rows(conference, rows):
             continue
 
         community, created = _get_or_create_community(name, row)
+        if community is None:
+            report.append(f"Skipped, no name: {name}")
+            continue
+
         report.append(
             f"New community: {community.name}"
             if created
             else f"Matched: {name} -> {community.name}"
         )
         notes = _add_contacts(community, row)
+        if not community.is_active:
+            report.append(f"Not to contact, no partnership: {community.name}")
+            continue
+
         _import_partnership(conference, community, row, notes)
 
     return report
@@ -41,6 +49,12 @@ def _get_or_create_community(name, row):
     if name.startswith("http"):
         website = name.rstrip(",")
         name = urlparse(website).netloc.removeprefix("www.")
+        if len(website) > Community._meta.get_field("website").max_length:
+            website = ""
+
+    name = name[: Community._meta.get_field("name").max_length]
+    if not name:
+        return None, False
 
     communities = Community.objects.all()
     community = None
@@ -83,8 +97,17 @@ def _add_contacts(community, row):
         leftovers.append(raw_emails)
 
     for name, email in contacts:
-        lookup = {"email__iexact": email} if email else {"name__iexact": name}
-        if not community.contacts.filter(**lookup).exists():
+        if email and community.contacts.filter(email__iexact=email).exists():
+            continue
+
+        named = community.contacts.filter(name__iexact=name).first() if name else None
+        if named and not email:
+            continue
+
+        if named and not named.email:
+            named.email = email
+            named.save(update_fields=["email"])
+        else:
             CommunityContact.objects.create(community=community, name=name, email=email)
 
     return [f"Contacts from Notion: {', '.join(leftovers)}"] if leftovers else []

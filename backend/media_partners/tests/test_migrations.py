@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from importlib import import_module
 
 import pytest
@@ -54,3 +55,26 @@ def test_media_partner_sponsor_joins_the_community_with_the_same_name():
     assert partnership.community == community
     assert partnership.website == "https://pyroma.org/new"
     assert partnership.logo.name == sponsor.image.name
+
+
+def test_the_newest_edition_seeds_the_community():
+    old_edition = ConferenceFactory(start=datetime(2022, 5, 1, tzinfo=UTC))
+    new_edition = ConferenceFactory(start=datetime(2025, 5, 1, tzinfo=UTC))
+    SponsorLevelFactory(
+        name="Media Partners",
+        conference=new_edition,
+        sponsors=[SponsorFactory(name="PyRoma", link="https://pyroma.org/2025")],
+    )
+    SponsorLevelFactory(
+        name="Partners",
+        conference=old_edition,
+        sponsors=[SponsorFactory(name="PyRoma", link="https://pyroma.org/2022")],
+    )
+
+    copy_media_partner_sponsors(apps, None)
+
+    assert Community.objects.get().website == "https://pyroma.org/2025"
+    assert dict(MediaPartnership.objects.values_list("conference", "website")) == {
+        new_edition.id: "",
+        old_edition.id: "https://pyroma.org/2022",
+    }
