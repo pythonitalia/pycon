@@ -790,6 +790,7 @@ type MediaPartnershipBoardCommunity {
 type MediaPartnershipBoardEdition {
   conferenceCode: String!
   status: MediaPartnershipStatus!
+  isPublished: Boolean!
 }
 
 enum MediaPartnershipStatus {

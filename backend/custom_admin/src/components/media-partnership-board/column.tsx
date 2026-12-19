@@ -35,9 +35,8 @@ export const Column = ({
   onAdd,
   onInvite,
 }: Props) => {
-  // Positions count every card of the column, shown or filtered out. They
-  // count the cards the item lands among, so a card that moves
-  // inside its own column is left out.
+  // Positions count every card the item lands among, filtered out or not,
+  // so the moving card itself is left out.
   const others = (item: DraggedItem) =>
     "partnership" in item
       ? partnerships.filter(

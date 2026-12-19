@@ -89,6 +89,7 @@ class MediaPartnership:
 class MediaPartnershipBoardEdition:
     conference_code: str
     status: MediaPartnershipStatus
+    is_published: bool
 
 
 @strawberry_django.type(models.Community)
@@ -106,6 +107,9 @@ class MediaPartnershipBoardCommunity:
             MediaPartnershipBoardEdition(
                 conference_code=partnership.conference.code,
                 status=models.MediaPartnership.Status(partnership.status),
+                is_published=(
+                    partnership.status in models.MediaPartnership.PUBLISHED_STATUSES
+                ),
             )
             for partnership in self.board_editions
         ]

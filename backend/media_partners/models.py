@@ -148,6 +148,9 @@ class MediaPartnershipStatus(models.TextChoices):
 class MediaPartnership(TimeStampedModel):
     Status = MediaPartnershipStatus
 
+    # Partnerships with these statuses are shown on the website.
+    PUBLISHED_STATUSES = (Status.PUBLISHED, Status.FOLLOW_UP_SENT)
+
     ALLOWED_TRANSITIONS = {
         Status.TO_CONTACT: {Status.CONTACTED},
         Status.CONTACTED: {

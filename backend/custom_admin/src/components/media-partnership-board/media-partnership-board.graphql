@@ -28,6 +28,7 @@ fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
     editions {
       conferenceCode
       status
+      isPublished
     }
   }
   partnerConferences

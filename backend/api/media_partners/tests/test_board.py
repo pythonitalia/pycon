@@ -362,7 +362,7 @@ COMMUNITIES_QUERY = """query Board($conferenceId: ID!) {
             languageCode
             lastConferenceCode
             lastStatus
-            editions { conferenceCode status }
+            editions { conferenceCode status isPublished }
         }
         kinds { value label }
         partnerConferences
@@ -454,8 +454,16 @@ def test_board_lists_the_active_communities_not_yet_in_the_conference(
             "lastConferenceCode": "pycon2026",
             "lastStatus": "PUBLISHED",
             "editions": [
-                {"conferenceCode": "pycon2026", "status": "PUBLISHED"},
-                {"conferenceCode": "pycon2025", "status": "DECLINED"},
+                {
+                    "conferenceCode": "pycon2026",
+                    "status": "PUBLISHED",
+                    "isPublished": True,
+                },
+                {
+                    "conferenceCode": "pycon2025",
+                    "status": "DECLINED",
+                    "isPublished": False,
+                },
             ],
         },
     ]

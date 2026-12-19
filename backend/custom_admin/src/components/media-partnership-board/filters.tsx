@@ -1,17 +1,12 @@
 import { Button, Flex, Select, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 
-import { MediaPartnershipStatus } from "../../types";
 import type { BoardCommunity, Partnership } from "./drag-items";
 import type { MediaPartnershipBoardFragmentFragment } from "./media-partnership-board.generated";
 
 // Radix Select cannot hold an empty value, so "all" stands for no filter.
 export const ALL = "all";
 const UNASSIGNED = "unassigned";
-const PUBLISHED_STATUSES = [
-  MediaPartnershipStatus.Published,
-  MediaPartnershipStatus.FollowUpSent,
-];
 
 export type BoardFilters = {
   kind: string;
@@ -64,21 +59,82 @@ const writeFilters = (filters: BoardFilters) => {
   );
 };
 
-export const useBoardFilters = () => {
-  const [filters, setFilters] = useState(readFilters);
+type Option = [value: string, label: string];
 
-  useEffect(() => writeFilters(filters), [filters]);
+export type FilterOptions = {
+  kinds: Option[];
+  languages: Option[];
+  assignees: Option[];
+  partnerConferences: string[];
+};
 
-  const update = (change: Partial<BoardFilters>) =>
-    setFilters((current) => ({ ...current, ...change }));
-  const clear = () => setFilters(NO_FILTERS);
+const unique = (values: string[]) =>
+  [...new Set(values.filter(Boolean))].sort();
+
+const filterOptions = (
+  board: MediaPartnershipBoardFragmentFragment,
+): FilterOptions => ({
+  kinds: board.kinds.map((kind) => [kind.value, kind.label]),
+  languages: unique(
+    [...board.partnerships, ...board.communities].map(
+      (item) => item.languageCode,
+    ),
+  ).map((code) => [code, code.toUpperCase()]),
+  assignees: [
+    [UNASSIGNED, "Unassigned"],
+    ...unique(
+      board.partnerships.map((partnership) => partnership.assigneeName),
+    ).map((name): Option => [name, name]),
+  ],
+  partnerConferences: board.partnerConferences,
+});
+
+// A value from the URL with no matching option would filter with no control
+// left on screen to change it.
+const validFilters = (
+  filters: BoardFilters,
+  options: FilterOptions,
+): BoardFilters => {
+  const allowed = (value: string, values: string[]) =>
+    values.includes(value) ? value : ALL;
+  const values = (choices: Option[]) => choices.map(([value]) => value);
+  const partnerIn = allowed(filters.partnerIn, options.partnerConferences);
+
+  return {
+    kind: allowed(filters.kind, values(options.kinds)),
+    language: allowed(filters.language, values(options.languages)),
+    assignee: allowed(filters.assignee, values(options.assignees)),
+    partnerIn,
+    publishedOnly: partnerIn !== ALL && filters.publishedOnly,
+  };
+};
+
+export const useBoardFilters = (
+  board: MediaPartnershipBoardFragmentFragment | undefined,
+) => {
+  const [requested, setRequested] = useState(readFilters);
+  const options = board ? filterOptions(board) : null;
+  const filters = options ? validFilters(requested, options) : requested;
+  const urlKey = JSON.stringify(filters);
+
+  // filters is a new object on every render, so the effect keys on its JSON.
+  useEffect(() => writeFilters(JSON.parse(urlKey)), [urlKey]);
+
+  const update = (change: Partial<BoardFilters>) => {
+    const next = { ...filters, ...change };
+    setRequested({
+      ...next,
+      publishedOnly: next.partnerIn !== ALL && next.publishedOnly,
+    });
+  };
+  const clear = () => setRequested(NO_FILTERS);
   const isFiltering =
     filters.kind !== ALL ||
     filters.language !== ALL ||
     filters.assignee !== ALL ||
     filters.partnerIn !== ALL;
 
-  return { filters, update, clear, isFiltering };
+  return { filters, options, update, clear, isFiltering };
 };
 
 const matchesCommon = (
@@ -107,11 +163,11 @@ export const communityMatches = (
     community.editions.some(
       (edition) =>
         edition.conferenceCode === filters.partnerIn &&
-        (!filters.publishedOnly || PUBLISHED_STATUSES.includes(edition.status)),
+        (!filters.publishedOnly || edition.isPublished),
     ));
 
 type FilterBarProps = {
-  board: MediaPartnershipBoardFragmentFragment;
+  options: FilterOptions;
   filters: BoardFilters;
   isFiltering: boolean;
   onChange: (change: Partial<BoardFilters>) => void;
@@ -119,51 +175,33 @@ type FilterBarProps = {
 };
 
 export const FilterBar = ({
-  board,
+  options,
   filters,
   isFiltering,
   onChange,
   onClear,
 }: FilterBarProps) => {
-  const languages = [
-    ...new Set(
-      [...board.partnerships, ...board.communities]
-        .map((item) => item.languageCode)
-        .filter(Boolean),
-    ),
-  ].sort();
-  const assignees = [
-    ...new Set(
-      board.partnerships
-        .map((partnership) => partnership.assigneeName)
-        .filter(Boolean),
-    ),
-  ].sort();
-
   return (
     <Flex align="center" gap="3" wrap="wrap">
       <FilterSelect
         label="Kind"
         value={filters.kind}
         onChange={(kind) => onChange({ kind })}
-        options={board.kinds.map((kind) => [kind.value, kind.label])}
+        options={options.kinds}
         allLabel="All kinds"
       />
       <FilterSelect
         label="Language"
         value={filters.language}
         onChange={(language) => onChange({ language })}
-        options={languages.map((code) => [code, code.toUpperCase()])}
+        options={options.languages}
         allLabel="All languages"
       />
       <FilterSelect
         label="Assignee"
         value={filters.assignee}
         onChange={(assignee) => onChange({ assignee })}
-        options={[
-          [UNASSIGNED, "Unassigned"],
-          ...assignees.map((name): [string, string] => [name, name]),
-        ]}
+        options={options.assignees}
         allLabel="Everyone"
       />
       {isFiltering && (
@@ -179,7 +217,7 @@ type FilterSelectProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: [string, string][];
+  options: Option[];
   allLabel: string;
 };
 

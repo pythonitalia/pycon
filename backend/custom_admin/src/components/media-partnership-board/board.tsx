@@ -30,7 +30,9 @@ export const Board = () => {
     errorPolicy: "all",
   });
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { filters, update, clear, isFiltering } = useBoardFilters();
+  const { filters, options, update, clear, isFiltering } = useBoardFilters(
+    data?.mediaPartnershipBoard,
+  );
 
   // The board has no id, so Apollo cannot merge a mutation result into the
   // board query on its own.
@@ -83,7 +85,7 @@ export const Board = () => {
     wasEditorOpen.current = isEditorOpen;
   }, [isEditorOpen, refetch]);
 
-  if (error || !data?.mediaPartnershipBoard) {
+  if (error || !data?.mediaPartnershipBoard || !options) {
     return (
       <Text color="red">
         Something went wrong. Make sure you have the right permissions.
@@ -169,7 +171,7 @@ export const Board = () => {
       </Flex>
 
       <FilterBar
-        board={board}
+        options={options}
         filters={filters}
         isFiltering={isFiltering}
         onChange={update}
