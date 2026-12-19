@@ -1,3 +1,10 @@
+from functools import partial
+from uuid import uuid4
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import storages
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q, UniqueConstraint
@@ -270,7 +277,6 @@ class EmailTemplate(TimeStampedModel):
             subject=processed_email_template.subject,
             preview_text=processed_email_template.preview_text,
             body=processed_email_template.html_body,
-            text_body=processed_email_template.text_body,
             reply_to=self.reply_to,
             cc_addresses=self.cc_addresses,
             bcc_addresses=self.bcc_addresses,
@@ -335,6 +341,14 @@ class EmailTemplate(TimeStampedModel):
         ]
 
 
+def private_storage_getter():
+    return storages["private"]
+
+
+def sent_email_body_upload_to(instance, filename):
+    return f"sent_emails/{uuid4().hex}.html"
+
+
 class SentEmail(TimeStampedModel):
     class Status(models.TextChoices):
         draft = "draft", _("Draft")
@@ -378,8 +392,17 @@ class SentEmail(TimeStampedModel):
     placeholders = models.JSONField(_("placeholders"), default=dict)
 
     subject = models.TextField(_("subject"))
-    body = models.TextField(_("body"))
-    text_body = models.TextField(_("text body"))
+    body_file = models.FileField(
+        _("body file"),
+        upload_to=sent_email_body_upload_to,
+        storage=private_storage_getter,
+        null=True,
+        blank=True,
+    )
+    # Read only for the emails that have no body_file.
+    db_body = models.TextField(
+        _("database body"), db_column="body", null=True, blank=True
+    )
     preview_text = models.TextField(_("preview text"), blank=True)
 
     from_email = models.EmailField(_("from email"))
@@ -390,6 +413,22 @@ class SentEmail(TimeStampedModel):
     message_id = models.TextField(_("message id"), blank=True, db_index=True)
 
     objects = SentEmailQuerySet().as_manager()
+
+    @property
+    def body(self) -> str | None:
+        if not self.body_file:
+            return self.db_body
+
+        with self.body_file.open("rb") as body_file:
+            return body_file.read().decode("utf-8")
+
+    @body.setter
+    def body(self, value: str):
+        self.body_file = ContentFile(value.encode("utf-8"), name="body.html")
+
+    @property
+    def text_body(self) -> str:
+        return self.email_template.render(placeholders=self.placeholders).text_body
 
     @property
     def is_pending(self):
@@ -433,6 +472,19 @@ class SentEmail(TimeStampedModel):
 
     def __str__(self):
         return f"Sent email to {self.recipient_email} ({self.email_template})"
+
+
+# post_delete (not SentEmail.delete) so QuerySet.delete() and cascades from
+# users, conferences and templates remove the stored body too.
+@receiver(post_delete, sender=SentEmail)
+def delete_sent_email_body_file(sender, instance, **kwargs):
+    if not instance.body_file:
+        return
+
+    transaction.on_commit(
+        partial(instance.body_file.storage.delete, instance.body_file.name),
+        robust=True,
+    )
 
 
 class SentEmailEvent(TimeStampedModel):

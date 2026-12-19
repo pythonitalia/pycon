@@ -23,8 +23,7 @@ class SentEmailFactory(DjangoModelFactory):
     recipient = factory.SubFactory(UserFactory)
     recipient_email = factory.SelfAttribute("recipient.email")
     subject = "subject"
-    body = "body"
-    text_body = "text body"
+    body_file = factory.django.FileField(data=b"body", filename="body.html")
     preview_text = "preview text"
     from_email = "example@example.com"
 

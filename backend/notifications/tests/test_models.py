@@ -79,6 +79,45 @@ def test_send_email_template_to_recipient_email(
     assert sent_email.reply_to == "replyto@example.com"
 
 
+def test_send_email_stores_the_body_in_the_private_storage():
+    email_template = EmailTemplateFactory(body="Città {{ test }}")
+
+    email_template.send_email(
+        recipient_email="example@example.com",
+        placeholders={"test": "abc"},
+    )
+
+    sent_email = SentEmail.objects.get(email_template=email_template)
+
+    assert "Città abc" in sent_email.body
+    assert sent_email.db_body is None
+    assert sent_email.body_file.url.startswith("/private-media/")
+
+
+def test_sent_email_without_body_file_uses_the_database_body():
+    sent_email = SentEmailFactory(db_body="<p>Database body</p>")
+    SentEmail.objects.filter(id=sent_email.id).update(body_file=None)
+
+    assert SentEmail.objects.get(id=sent_email.id).body == "<p>Database body</p>"
+
+
+def test_deleting_the_recipient_deletes_the_stored_bodies(
+    django_capture_on_commit_callbacks,
+):
+    recipient = UserFactory()
+    sent_email = SentEmailFactory(recipient=recipient)
+    storage = sent_email.body_file.storage
+    body_file_name = sent_email.body_file.name
+
+    with django_capture_on_commit_callbacks(execute=True):
+        recipient.delete()
+
+        assert storage.exists(body_file_name)
+
+    assert not SentEmail.objects.exists()
+    assert not storage.exists(body_file_name)
+
+
 def test_send_email_template_to_recipient_user():
     user = UserFactory()
     email_template = EmailTemplateFactory(
