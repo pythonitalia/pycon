@@ -318,3 +318,148 @@ def test_a_move_reads_the_position_after_waiting_for_the_lock(admin_superuser):
         .order_by("position")
         .values_list("community__name", "position")
     ) == [("GrUSP", 0), ("PyRoma", 1), ("PyBari", 2)]
+
+
+COMMUNITIES_QUERY = """query Board($conferenceId: ID!) {
+    mediaPartnershipBoard(conferenceId: $conferenceId) {
+        communities { id name languageCode lastConferenceCode lastStatus }
+    }
+}"""
+
+ADD_MUTATION = """mutation Add($input: AddMediaPartnershipInput!) {
+    addMediaPartnership(input: $input) {
+        __typename
+        ... on MediaPartnershipBoard {
+            partnerships { communityName status }
+            communities { name }
+        }
+        ... on AddMediaPartnershipError { message }
+    }
+}"""
+
+
+def _add(client, conference, community_id, position=0):
+    return client.query(
+        ADD_MUTATION,
+        variables={
+            "input": {
+                "conferenceId": conference.id,
+                "communityId": community_id,
+                "position": position,
+            }
+        },
+    )
+
+
+def test_board_lists_the_active_communities_not_yet_in_the_conference(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    MediaPartnershipFactory(conference=conference)
+    pybari = CommunityFactory(name="PyBari", language=Language.objects.get(code="it"))
+    MediaPartnershipFactory(
+        community=pybari,
+        conference=ConferenceFactory(code="pycon2026"),
+        status=Status.PUBLISHED,
+    )
+    grusp = CommunityFactory(name="grusp", language=None)
+    CommunityFactory(name="Inactive", is_active=False)
+
+    resp = admin_graphql_api_client.query(
+        COMMUNITIES_QUERY, variables={"conferenceId": conference.id}
+    )
+
+    assert not resp.get("errors")
+    assert resp["data"]["mediaPartnershipBoard"]["communities"] == [
+        {
+            "id": str(grusp.id),
+            "name": "grusp",
+            "languageCode": "",
+            "lastConferenceCode": "",
+            "lastStatus": None,
+        },
+        {
+            "id": str(pybari.id),
+            "name": "PyBari",
+            "languageCode": "it",
+            "lastConferenceCode": "pycon2026",
+            "lastStatus": "PUBLISHED",
+        },
+    ]
+
+
+def test_adding_a_community_puts_it_in_to_contact_at_the_position(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    conference = ConferenceFactory()
+    for position, name in enumerate(["GrUSP", "PyRoma"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            position=position,
+        )
+    pybari = CommunityFactory(name="PyBari")
+
+    resp = _add(admin_graphql_api_client, conference, pybari.id, position=1)
+
+    assert not resp.get("errors")
+    board = resp["data"]["addMediaPartnership"]
+    assert board["partnerships"] == [
+        {"communityName": name, "status": "TO_CONTACT"}
+        for name in ["GrUSP", "PyBari", "PyRoma"]
+    ]
+    assert board["communities"] == []
+    assert _column(conference, Status.TO_CONTACT) == ["GrUSP", "PyBari", "PyRoma"]
+    assert LogEntry.objects.get().object_id == str(
+        MediaPartnership.objects.get(community=pybari).id
+    )
+
+
+def test_a_community_that_cannot_be_added_is_an_error(
+    admin_graphql_api_client, admin_superuser
+):
+    admin_graphql_api_client.force_login(admin_superuser)
+    partnership = MediaPartnershipFactory()
+    conference = partnership.conference
+    inactive = CommunityFactory(name="Closed", is_active=False)
+
+    messages = [
+        _add(admin_graphql_api_client, conference, community_id)["data"][
+            "addMediaPartnership"
+        ]["message"]
+        for community_id in [inactive.id, partnership.community_id, "999999", "²"]
+    ]
+
+    assert messages == [
+        "Closed is marked as not to contact.",
+        f"{partnership.community} is already in {conference.code}.",
+        "This community does not exist.",
+        "This community does not exist.",
+    ]
+    assert MediaPartnership.objects.count() == 1
+
+
+def test_adding_needs_permission_to_add_partnerships(
+    admin_graphql_api_client, admin_user
+):
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    conference = ConferenceFactory()
+    admin_user.admin_conferences.add(conference.id)
+    community = CommunityFactory()
+    admin_graphql_api_client.force_login(admin_user)
+
+    denied = _add(admin_graphql_api_client, conference, community.id)
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="add_mediapartnership")
+    )
+    admin_graphql_api_client.force_login(type(admin_user).objects.get(pk=admin_user.pk))
+    allowed = _add(admin_graphql_api_client, conference, community.id)
+
+    assert denied["errors"][0]["message"] == "Cannot add media partners"
+    assert allowed["data"]["addMediaPartnership"]["__typename"] == (
+        "MediaPartnershipBoard"
+    )

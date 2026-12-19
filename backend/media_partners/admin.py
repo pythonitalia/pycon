@@ -5,7 +5,6 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import F, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -25,6 +24,7 @@ from media_partners.models import (
     MediaPartnership,
 )
 from media_partners.notion_import import import_notion_rows
+from media_partners.querysets import newest_first
 
 
 class CommunityContactInline(admin.TabularInline):
@@ -32,13 +32,8 @@ class CommunityContactInline(admin.TabularInline):
     extra = 1
 
 
-def _newest_first(prefix=""):
-    # Conference.start is nullable, and Postgres puts NULLs first on DESC.
-    return (F(f"{prefix}start").desc(nulls_last=True), f"-{prefix}id")
-
-
 def _conferences():
-    return Conference.objects.order_by(*_newest_first())
+    return Conference.objects.order_by(*newest_first())
 
 
 class NotInConferenceFilter(admin.SimpleListFilter):
@@ -141,18 +136,8 @@ class CommunityAdmin(admin.ModelAdmin):
     actions = [add_to_conference]
 
     def get_queryset(self, request):
-        last = MediaPartnership.objects.filter(community=OuterRef("pk")).order_by(
-            *_newest_first("conference__")
-        )
         return (
-            super()
-            .get_queryset(request)
-            .select_related("language")
-            .annotate(
-                last_conference=Subquery(last.values("conference__code")[:1]),
-                last_status=Subquery(last.values("status")[:1]),
-                last_conference_start=Subquery(last.values("conference__start")[:1]),
-            )
+            super().get_queryset(request).select_related("language").with_last_edition()
         )
 
     @admin.display(description="Last edition", ordering="last_conference_start")

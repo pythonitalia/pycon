@@ -1,8 +1,14 @@
 from django.db import transaction
 from django.utils import timezone
 
-from media_partners.models import MediaPartnership, MediaPartnershipStatus
+from conferences.models import Conference
+from custom_admin.audit import create_addition_admin_log_entry
+from media_partners.models import Community, MediaPartnership, MediaPartnershipStatus
 from users.models import User
+
+
+class CannotAddPartnership(Exception):
+    pass
 
 
 def move_partnership(
@@ -13,32 +19,70 @@ def move_partnership(
     moved_by: User,
 ) -> None:
     with transaction.atomic():
-        # Moves in a conference run one at a time; locking in pk order avoids
-        # deadlocks between two moves.
-        list(
-            MediaPartnership.objects.select_for_update()
-            .filter(conference_id=partnership.conference_id)
-            .order_by("pk")
-        )
+        _lock_board(partnership.conference_id)
         partnership.refresh_from_db(fields=["status", "position"])
         if status != partnership.status:
             partnership.transition_to(status, changed_by=moved_by)
 
-        column = list(
-            MediaPartnership.objects.filter(
-                conference_id=partnership.conference_id, status=status
-            )
-            .exclude(pk=partnership.pk)
-            .order_by("position", "id")
-        )
-        column.insert(max(0, min(position, len(column))), partnership)
-        now = timezone.now()
-        moved = []
-        for index, item in enumerate(column):
-            if item.position != index:
-                item.position = index
-                item.modified = now
-                moved.append(item)
+        _place(partnership, status=status, position=position)
 
-        # bulk_update writes only these fields, so it cannot overwrite the status.
-        MediaPartnership.objects.bulk_update(moved, ["position", "modified"])
+
+def add_partnership(
+    *,
+    conference: Conference,
+    community: Community,
+    position: int,
+    added_by: User,
+) -> MediaPartnership:
+    if not community.is_active:
+        raise CannotAddPartnership(f"{community} is marked as not to contact.")
+
+    with transaction.atomic():
+        _lock_board(conference.id)
+        if MediaPartnership.objects.filter(
+            conference=conference, community=community
+        ).exists():
+            raise CannotAddPartnership(f"{community} is already in {conference.code}.")
+
+        partnership = MediaPartnership.objects.create(
+            conference=conference, community=community
+        )
+        create_addition_admin_log_entry(
+            added_by, partnership, change_message="Added to the conference."
+        )
+        _place(partnership, status=partnership.status, position=position)
+
+    return partnership
+
+
+def _lock_board(conference_id: int) -> None:
+    # Changes to a board run one at a time; locking in pk order avoids
+    # deadlocks between two of them.
+    list(
+        MediaPartnership.objects.select_for_update()
+        .filter(conference_id=conference_id)
+        .order_by("pk")
+    )
+
+
+def _place(
+    partnership: MediaPartnership, *, status: MediaPartnershipStatus, position: int
+) -> None:
+    column = list(
+        MediaPartnership.objects.filter(
+            conference_id=partnership.conference_id, status=status
+        )
+        .exclude(pk=partnership.pk)
+        .order_by("position", "id")
+    )
+    column.insert(max(0, min(position, len(column))), partnership)
+    now = timezone.now()
+    moved = []
+    for index, item in enumerate(column):
+        if item.position != index:
+            item.position = index
+            item.modified = now
+            moved.append(item)
+
+    # bulk_update writes only these fields, so it cannot overwrite the status.
+    MediaPartnership.objects.bulk_update(moved, ["position", "modified"])

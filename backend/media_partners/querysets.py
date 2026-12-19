@@ -1,10 +1,28 @@
+from django.apps import apps
 from django.db import models
+from django.db.models import F, OuterRef, Subquery
 
 from conferences.querysets import ConferenceQuerySetMixin
 from media_partners.names import name_key
 
 
+def newest_first(prefix=""):
+    # Conference.start is nullable, and Postgres puts NULLs first on DESC.
+    return (F(f"{prefix}start").desc(nulls_last=True), f"-{prefix}id")
+
+
 class CommunityQuerySet(models.QuerySet):
+    def with_last_edition(self):
+        MediaPartnership = apps.get_model("media_partners", "MediaPartnership")
+        last = MediaPartnership.objects.filter(community=OuterRef("pk")).order_by(
+            *newest_first("conference__")
+        )
+        return self.annotate(
+            last_conference=Subquery(last.values("conference__code")[:1]),
+            last_status=Subquery(last.values("status")[:1]),
+            last_conference_start=Subquery(last.values("conference__start")[:1]),
+        )
+
     def find_by_name(self, name):
         key = name_key(name)
         if not key:

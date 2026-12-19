@@ -66,12 +66,41 @@ class MediaPartnership:
         )
 
 
+@strawberry_django.type(models.Community)
+class MediaPartnershipBoardCommunity:
+    id: strawberry.auto
+    name: strawberry.auto
+
+    @strawberry.field
+    def language_code(self) -> str:
+        return self.language.code if self.language else ""
+
+    @strawberry.field
+    def last_conference_code(self) -> str:
+        return self.last_conference or ""
+
+    @strawberry.field
+    def last_status(self) -> MediaPartnershipStatus | None:
+        if not self.last_status:
+            return None
+
+        return models.MediaPartnership.Status(self.last_status)
+
+
 @strawberry.type
 class MediaPartnershipBoard:
     statuses: list[MediaPartnershipStatusColumn]
     partnerships: list[MediaPartnership]
+    communities: list[MediaPartnershipBoardCommunity] = strawberry.field(
+        description="Active communities that are not yet in this conference."
+    )
 
 
 @strawberry.type
 class MoveMediaPartnershipError:
+    message: str
+
+
+@strawberry.type
+class AddMediaPartnershipError:
     message: str

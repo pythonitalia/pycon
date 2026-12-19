@@ -6,6 +6,18 @@ type Accordion {
   isOpen: Boolean!
 }
 
+type AddMediaPartnershipError {
+  message: String!
+}
+
+input AddMediaPartnershipInput {
+  conferenceId: ID!
+  communityId: ID!
+  position: Int!
+}
+
+union AddMediaPartnershipResult = MediaPartnershipBoard | AddMediaPartnershipError
+
 enum AgeGroup {
   range_under_18
   range_18_24
@@ -737,6 +749,17 @@ type MediaPartnership {
 type MediaPartnershipBoard {
   statuses: [MediaPartnershipStatusColumn!]!
   partnerships: [MediaPartnership!]!
+
+  """Active communities that are not yet in this conference."""
+  communities: [MediaPartnershipBoardCommunity!]!
+}
+
+type MediaPartnershipBoardCommunity {
+  id: ID!
+  name: String!
+  languageCode: String!
+  lastConferenceCode: String!
+  lastStatus: MediaPartnershipStatus
 }
 
 enum MediaPartnershipStatus {
@@ -825,6 +848,7 @@ type Mutation {
   updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
   moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
+  addMediaPartnership(input: AddMediaPartnershipInput!): AddMediaPartnershipResult!
 }
 
 type NewsArticle {
