@@ -96,6 +96,69 @@ When working in `backend/api`:
 - Use `strawberry.ID` instead of importing `ID` directly from Strawberry.
 - Preserve existing GraphQL schema names when migrating types to Strawberry
   Django.
+- Model choices are exposed with `strawberry.enum(models.Model.Choices)`, like
+  `api/grants/types.py`.
+- A mutation that can be refused returns a union of the result and an error
+  type with a `message`. Use `BaseErrorType` only for field-level form
+  validation.
+- After changing the API, regenerate `backend/schema.graphql` with
+  `manage.py graphql_schema`. `api/tests/test_commands.py` fails if it is out
+  of date.
+
+## Backend Conventions
+
+### Where logic lives
+
+- Business rules live in the app: a model method, or a module such as
+  `media_partners/notion_import.py`. GraphQL resolvers, admin actions and views only
+  check input and permissions, then call that code.
+- Never change a field that has rules (like a status) with a plain `save()` or
+  `update()`. Use the model method that enforces the rules.
+- When you read a row and then change it, lock it with `select_for_update()`
+  inside `transaction.atomic()`.
+
+### Queries
+
+- Resolvers and admin list columns that follow relations use `select_related`
+  or `prefetch_related`, so a page does not run one query per row.
+- Order querysets explicitly when the order decides the result.
+
+### Migrations
+
+- Data migrations never import app code: copy the helper into the migration.
+
+### Emails
+
+- Emails go through `notifications.EmailTemplate`, with an
+  `EmailTemplateIdentifier` and its placeholders, sent with `send_email`. A new
+  identifier needs a `notifications` migration.
+
+### Admin
+
+- Classic Django admin pages use Django admin markup and CSS, like
+  `conferences/templates/admin/conferences/clone_conference.html`. There is no
+  Tailwind there.
+- Rich admin pages (boards, builders) live in `backend/custom_admin`: Astro,
+  React, Tailwind, GraphQL codegen and `react-dnd`. Follow the schedule
+  builder.
+- There is one GraphQL schema (`api/schema.py`), served at `/graphql` for the
+  website and at `/admin/graphql` for the custom admin. Admin-only fields are
+  protected by permission classes that check staff and a conference-scoped
+  permission: `user.has_perm(perm, conference)` (see `users/backends.py`).
+  Without the conference object, the permission is checked globally.
+- Admin actions that need input use a confirmation page that posts back to the
+  changelist with `action`, `_selected_action` and `apply`, like
+  `clone_conference` in `conferences/admin/actions.py`.
+- Admin action messages use `ngettext` for counts and name what was skipped and
+  why. If nothing changed, show a warning.
+
+### Scope of a change
+
+- If a review asks for something that other code does not do, fix it in the
+  code you changed. Do not change unrelated features in the same PR: propose
+  that refactor separately.
+- Repo-wide `ruff check`, `ruff format --check` and `mypy .` already fail on
+  unrelated files. Check the files you changed.
 
 ## Local Development
 
@@ -131,3 +194,10 @@ When working in `backend/api`:
 - Use `pytest.mark.parametrize` for cases that differ only in inputs. Do not write near-identical test methods.
 - Do not add guard tests for pre-existing behaviour the change cannot affect.
 - Extend the existing test module for a feature. Do not create a parallel `*_edge_cases` module or "pin" a test file as unmodifiable.
+- `admin_user` is staff without permissions; `admin_superuser` has full
+  access. Permission tests use `admin_user` with the permission and
+  `admin_conferences`, so the conference check is covered too.
+- Admin views that render the page need the Astro base stubbed: patch
+  `custom_admin.template_backends.AstroContentLoader.get_contents`.
+- Codecov runs on every PR: cover every branch of new code, including the
+  error paths.
