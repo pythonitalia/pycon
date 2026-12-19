@@ -5,13 +5,17 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
 
 from conferences.models import Conference
 from custom_admin.admin import HTTPS_URL_FORMFIELD_OVERRIDES
-from custom_admin.audit import create_change_admin_log_entry
+from custom_admin.audit import (
+    create_addition_admin_log_entry,
+    create_change_admin_log_entry,
+)
 from media_partners.models import (
     Community,
     CommunityContact,
@@ -26,13 +30,113 @@ class CommunityContactInline(admin.TabularInline):
     extra = 1
 
 
+class NotInConferenceFilter(admin.SimpleListFilter):
+    title = _("not yet in conference")
+    parameter_name = "not_in_conference"
+
+    def lookups(self, request, model_admin):
+        return [
+            (conference.id, conference.code)
+            for conference in Conference.objects.order_by("-start")
+        ]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.exclude(partnerships__conference_id=self.value())
+
+        return queryset
+
+
+class AddToConferenceForm(forms.Form):
+    conference = forms.ModelChoiceField(queryset=Conference.objects.order_by("-start"))
+
+
+@admin.action(
+    description="Add to a conference as to contact", permissions=["add_partnership"]
+)
+def add_to_conference(modeladmin, request, queryset):
+    form = AddToConferenceForm(request.POST if request.POST.get("apply") else None)
+    if not form.is_valid():
+        return TemplateResponse(
+            request,
+            "admin/media_partners/community/add_to_conference.html",
+            {
+                **modeladmin.admin_site.each_context(request),
+                "title": "Add communities to a conference",
+                "opts": modeladmin.model._meta,
+                "form": form,
+                "communities": queryset,
+                "action_name": add_to_conference.__name__,
+            },
+        )
+
+    conference = form.cleaned_data["conference"]
+    added = already_in = not_to_contact = 0
+    for community in queryset:
+        if not community.is_active:
+            not_to_contact += 1
+            continue
+
+        partnership, created = MediaPartnership.objects.get_or_create(
+            conference=conference, community=community
+        )
+        if not created:
+            already_in += 1
+            continue
+
+        create_addition_admin_log_entry(
+            request.user, partnership, change_message="Added to the conference."
+        )
+        added += 1
+
+    messages.success(
+        request,
+        f"Added {added} communities to {conference.code}. Skipped {already_in} "
+        f"already in it and {not_to_contact} marked as not to contact.",
+    )
+    return None
+
+
 @admin.register(Community)
 class CommunityAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_URL_FORMFIELD_OVERRIDES
-    list_display = ("name", "full_name", "kind", "language", "is_active")
-    list_filter = ("kind", "language", "is_active")
+    list_display = (
+        "name",
+        "full_name",
+        "kind",
+        "language",
+        "is_active",
+        "last_edition",
+    )
+    list_filter = ("kind", "language", "is_active", NotInConferenceFilter)
     search_fields = ("name", "full_name", "contacts__email", "contacts__name")
     inlines = [CommunityContactInline]
+    actions = [add_to_conference]
+
+    def get_queryset(self, request):
+        last = MediaPartnership.objects.filter(community=OuterRef("pk")).order_by(
+            "-conference__start"
+        )
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("language")
+            .annotate(
+                last_conference=Subquery(last.values("conference__code")[:1]),
+                last_status=Subquery(last.values("status")[:1]),
+            )
+        )
+
+    @admin.display(description="Last edition")
+    def last_edition(self, obj):
+        if not obj.last_conference:
+            return "-"
+
+        status = MediaPartnership.Status(obj.last_status).label
+        return f"{obj.last_conference}: {status}"
+
+    def has_add_partnership_permission(self, request):
+        return request.user.has_perm("media_partners.add_mediapartnership")
 
     def get_search_results(self, request, queryset, search_term):
         queryset, may_have_duplicates = super().get_search_results(
