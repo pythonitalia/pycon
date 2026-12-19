@@ -20,7 +20,7 @@ def move_partnership(
             .filter(conference_id=partnership.conference_id)
             .order_by("pk")
         )
-        partnership.refresh_from_db(fields=["status"])
+        partnership.refresh_from_db(fields=["status", "position"])
         if status != partnership.status:
             partnership.transition_to(status, changed_by=moved_by)
 

@@ -4,6 +4,7 @@ from django.contrib.auth.models import Permission
 
 from conferences.tests.factories import ConferenceFactory
 from languages.models import Language
+from media_partners.board import move_partnership
 from media_partners.models import MediaPartnership
 from media_partners.tests.factories import CommunityFactory, MediaPartnershipFactory
 from users.tests.factories import UserFactory
@@ -114,7 +115,7 @@ def test_board_lists_the_partnerships_of_the_conference(
     ]
 
 
-@pytest.mark.parametrize("conference_id", ["abc", "999999"])
+@pytest.mark.parametrize("conference_id", ["abc", "²", "999999"])
 def test_board_of_a_conference_that_does_not_exist_is_denied(
     admin_graphql_api_client, admin_superuser, conference_id
 ):
@@ -244,17 +245,20 @@ def test_a_refused_move_is_an_error_and_changes_nothing(
         0,
         conference_id=other_conference.id,
     )
-    malformed_id = admin_graphql_api_client.query(
-        MOVE_MUTATION,
-        variables={
-            "input": {
-                "conferenceId": partnership.conference_id,
-                "id": "abc",
-                "status": "CONTACTED",
-                "position": 0,
-            }
-        },
-    )
+    malformed_ids = [
+        admin_graphql_api_client.query(
+            MOVE_MUTATION,
+            variables={
+                "input": {
+                    "conferenceId": partnership.conference_id,
+                    "id": malformed_id,
+                    "status": "CONTACTED",
+                    "position": 0,
+                }
+            },
+        )
+        for malformed_id in ["abc", "²"]
+    ]
 
     assert not_allowed["data"]["moveMediaPartnership"] == {
         "__typename": "MoveMediaPartnershipError",
@@ -266,7 +270,10 @@ def test_a_refused_move_is_an_error_and_changes_nothing(
         "message": "This media partnership is not in this conference.",
     }
     assert other_conference_move["data"]["moveMediaPartnership"] == not_found
-    assert malformed_id["data"]["moveMediaPartnership"] == not_found
+    assert [resp["data"]["moveMediaPartnership"] for resp in malformed_ids] == [
+        not_found,
+        not_found,
+    ]
     partnership.refresh_from_db()
     assert partnership.status == Status.TO_CONTACT
     assert partnership.position == 3
@@ -286,3 +293,28 @@ def test_a_partnership_deleted_during_the_move_is_not_found(
     assert resp["data"]["moveMediaPartnership"]["message"] == (
         "This media partnership is not in this conference."
     )
+
+
+def test_a_move_reads_the_position_after_waiting_for_the_lock(admin_superuser):
+    conference = ConferenceFactory()
+    for index, name in enumerate(["GrUSP", "PyRoma", "PyBari"]):
+        MediaPartnershipFactory(
+            conference=conference,
+            community=CommunityFactory(name=name),
+            position=index,
+        )
+    pybari = MediaPartnership.objects.get(community__name="PyBari")
+    stale_pybari = MediaPartnership.objects.get(pk=pybari.pk)
+    move_partnership(
+        pybari, status=Status.TO_CONTACT, position=0, moved_by=admin_superuser
+    )
+
+    move_partnership(
+        stale_pybari, status=Status.TO_CONTACT, position=2, moved_by=admin_superuser
+    )
+
+    assert list(
+        MediaPartnership.objects.filter(conference=conference)
+        .order_by("position")
+        .values_list("community__name", "position")
+    ) == [("GrUSP", 0), ("PyRoma", 1), ("PyBari", 2)]

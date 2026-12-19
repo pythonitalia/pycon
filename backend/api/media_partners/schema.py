@@ -58,7 +58,8 @@ def move_media_partnership(
     not_found = MoveMediaPartnershipError(
         message="This media partnership is not in this conference."
     )
-    if not str(input.id).isdigit():
+    partnership_id = str(input.id)
+    if not (partnership_id.isascii() and partnership_id.isdigit()):
         return not_found
 
     partnership = (
