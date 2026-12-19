@@ -1,8 +1,9 @@
-import { Badge, Card, Flex, Link, Text } from "@radix-ui/themes";
+import { Badge, Button, Card, Flex, Link, Text } from "@radix-ui/themes";
 import clsx from "clsx";
 import { useDrag, useDrop } from "react-dnd";
 
-import type { MediaPartnershipStatus } from "../../types";
+import { MediaPartnershipStatus } from "../../types";
+import { useDjangoAdminEditor } from "../shared/django-admin-editor-modal/context";
 import {
   BOARD_ITEM_TYPES,
   type DraggedItem,
@@ -10,18 +11,28 @@ import {
   type Partnership,
   canDropIn,
 } from "./drag-items";
+import { InvitationButton } from "./invitation-button";
 
 type Props = {
   partnership: Partnership;
   columnStatus: MediaPartnershipStatus;
   onDropBefore: (item: DraggedItem, target: Partnership) => void;
+  onInvite: (partnership: Partnership) => void;
 };
+
+const canBeInvited = (partnership: Partnership) =>
+  partnership.status !== MediaPartnershipStatus.Contacted &&
+  partnership.allowedStatuses.includes(MediaPartnershipStatus.Contacted);
 
 export const PartnershipCard = ({
   partnership,
   columnStatus,
   onDropBefore,
+  onInvite,
 }: Props) => {
+  const { open } = useDjangoAdminEditor();
+  const changePath = `/media_partners/mediapartnership/${partnership.id}/change/`;
+
   const [{ isDragging }, dragRef] = useDrag(
     () => ({
       type: PARTNERSHIP_ITEM_TYPE,
@@ -77,14 +88,22 @@ export const PartnershipCard = ({
               {partnership.assigneeName}
             </Text>
           )}
-          <Link
-            size="1"
-            href={`/admin/media_partners/mediapartnership/${partnership.id}/change/`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Edit
-          </Link>
+          <Flex align="center" gap="3" wrap="wrap">
+            <Button size="1" variant="ghost" onClick={() => open(changePath)}>
+              Edit
+            </Button>
+            <Link
+              size="1"
+              href={`/admin${changePath}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in new tab
+            </Link>
+          </Flex>
+          {canBeInvited(partnership) && (
+            <InvitationButton partnership={partnership} onSend={onInvite} />
+          )}
         </Flex>
       </Card>
     </div>

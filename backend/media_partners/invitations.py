@@ -1,5 +1,6 @@
 from django.db import transaction
 
+from media_partners.board import transition_partnership
 from media_partners.models import MediaPartnership
 from notifications.models import EmailTemplate, EmailTemplateIdentifier
 
@@ -30,7 +31,9 @@ def send_invitation(partnership: MediaPartnership, *, sent_by) -> None:
 
     language = community.language.code if community.language else "en"
     with transaction.atomic():
-        partnership.transition_to(MediaPartnership.Status.CONTACTED, changed_by=sent_by)
+        transition_partnership(
+            partnership, status=MediaPartnership.Status.CONTACTED, changed_by=sent_by
+        )
         for contact in emails:
             template.send_email(
                 recipient_email=contact.email,

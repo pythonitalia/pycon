@@ -59,6 +59,12 @@ class MediaPartnership:
         return self.assignee.full_name or self.assignee.email
 
     @strawberry.field
+    def contact_emails(self) -> list[str]:
+        return [
+            contact.email for contact in self.community.contacts.all() if contact.email
+        ]
+
+    @strawberry.field
     def allowed_statuses(self) -> list[MediaPartnershipStatus]:
         # The own status is allowed too: a drop in the same column reorders.
         return sorted(
@@ -107,4 +113,9 @@ class MoveMediaPartnershipError:
 
 @strawberry.type
 class AddMediaPartnershipError:
+    message: str
+
+
+@strawberry.type
+class SendMediaPartnerInvitationError:
     message: str

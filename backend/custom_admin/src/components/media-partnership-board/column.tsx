@@ -22,6 +22,7 @@ type Props = {
     position: number,
   ) => void;
   onAdd: (community: BoardCommunity, position: number) => void;
+  onInvite: (partnership: Partnership) => void;
 };
 
 export const Column = ({
@@ -30,6 +31,7 @@ export const Column = ({
   partnerships,
   onMove,
   onAdd,
+  onInvite,
 }: Props) => {
   // Positions count the cards the item lands among, so a card that moves
   // inside its own column is left out.
@@ -112,6 +114,7 @@ export const Column = ({
             partnership={partnership}
             columnStatus={status}
             onDropBefore={dropBefore}
+            onInvite={onInvite}
           />
         ))}
       </Flex>
