@@ -19,6 +19,7 @@ fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
     lastConferenceCode
     lastStatus
   }
+  canAddPartnerships
 }
 
 query MediaPartnershipBoard($conferenceId: ID!) {

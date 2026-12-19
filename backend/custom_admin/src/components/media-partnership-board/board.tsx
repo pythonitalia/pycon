@@ -116,7 +116,8 @@ export const Board = () => {
         : null;
     });
 
-  const { statuses, partnerships, communities } = data.mediaPartnershipBoard;
+  const { statuses, partnerships, communities, canAddPartnerships } =
+    data.mediaPartnershipBoard;
   const statusLabels = new Map(
     statuses.map((status) => [status.value, status.label]),
   );
@@ -135,10 +136,12 @@ export const Board = () => {
       )}
 
       <Flex gap="3" align="start" className="overflow-x-auto pb-4">
-        <CommunitiesColumn
-          communities={communities}
-          statusLabels={statusLabels}
-        />
+        {canAddPartnerships && (
+          <CommunitiesColumn
+            communities={communities}
+            statusLabels={statusLabels}
+          />
+        )}
         {statuses.map((status) => (
           <Column
             key={status.value}
