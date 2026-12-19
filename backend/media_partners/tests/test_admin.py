@@ -4,6 +4,8 @@ import pytest
 from django.contrib.admin import site
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
@@ -227,3 +229,40 @@ def test_add_to_conference_needs_permission_to_add_partnerships(rf):
 
     assert "add_to_conference" in actions_for("view_community", "add_mediapartnership")
     assert "add_to_conference" not in actions_for("view_community", "change_community")
+
+
+def _board(rf, user, conference_id):
+    request = rf.get("/")
+    request.user = user
+    return MediaPartnershipAdmin(MediaPartnership, site).board_view(
+        request, conference_id
+    )
+
+
+def test_board_opens_the_conference(rf, admin_superuser):
+    conference = ConferenceFactory()
+
+    response = _board(rf, admin_superuser, conference.id)
+
+    assert response.template_name == "astro/media-partnership-board.html"
+    assert response.context_data["conference_id"] == conference.id
+    assert response.context_data["breadcrumbs"][-1]["title"] == (
+        f"Board: {conference.name}"
+    )
+    with pytest.raises(Http404):
+        _board(rf, admin_superuser, conference.id + 1)
+
+
+def test_board_needs_permission_on_the_conference(rf, admin_user):
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    own = ConferenceFactory()
+    other = ConferenceFactory()
+    admin_user.admin_conferences.add(own.id)
+
+    response = _board(rf, admin_user, own.id)
+
+    assert response.context_data["conference_id"] == own.id
+    with pytest.raises(PermissionDenied):
+        _board(rf, admin_user, other.id)

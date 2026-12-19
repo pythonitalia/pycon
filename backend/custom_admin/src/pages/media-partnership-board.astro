@@ -1,0 +1,16 @@
+---
+import "../custom-styles.css";
+import { MediaPartnershipBoardRoot } from "../components/media-partnership-board/root";
+---
+<html>
+    <head>
+        <title>Media Partners Board</title>
+    </head>
+
+    <body class="text-sm">
+        <MediaPartnershipBoardRoot
+            conferenceId="{{ conference_id }}"
+            breadcrumbs="{{ breadcrumbs | to_json_for_prop }}"
+            client:only />
+    </body>
+</html>

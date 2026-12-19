@@ -6,6 +6,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F, OuterRef, Subquery
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -293,7 +294,40 @@ class MediaPartnershipAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.import_notion_view),
                 name="media-partners-import-notion",
             ),
+            path(
+                "board/<int:conference_id>/",
+                self.admin_site.admin_view(self.board_view),
+                name="media-partners-board",
+            ),
         ] + super().get_urls()
+
+    def board_view(self, request, conference_id):
+        conference = get_object_or_404(Conference, pk=conference_id)
+        if not request.user.has_perm(
+            "media_partners.change_mediapartnership", conference
+        ):
+            raise PermissionDenied
+
+        changelist_url = reverse("admin:media_partners_mediapartnership_changelist")
+        context = dict(
+            self.admin_site.each_context(request),
+            conference_id=conference.id,
+            breadcrumbs=[
+                {
+                    "title": str(self.model._meta.app_config.verbose_name),
+                    "url": reverse(
+                        "admin:app_list", kwargs={"app_label": "media_partners"}
+                    ),
+                },
+                {
+                    "title": str(self.model._meta.verbose_name_plural).capitalize(),
+                    "url": f"{changelist_url}?conference__id__exact={conference.id}",
+                },
+                {"title": f"Board: {conference.name}", "url": None},
+            ],
+            title="Media partners board",
+        )
+        return TemplateResponse(request, "astro/media-partnership-board.html", context)
 
     def import_notion_view(self, request):
         if not self.has_add_permission(request):

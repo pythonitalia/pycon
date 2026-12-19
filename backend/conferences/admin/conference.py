@@ -161,7 +161,12 @@ class ConferenceAdmin(
         "code",
     )
     list_filter = ("organizer",)
-    readonly_fields = ("created", "modified", "schedule_builder_link")
+    readonly_fields = (
+        "created",
+        "modified",
+        "schedule_builder_link",
+        "media_partners_board_link",
+    )
     filter_horizontal = (
         "topics",
         "languages",
@@ -175,6 +180,7 @@ class ConferenceAdmin(
             {
                 "fields": (
                     "schedule_builder_link",
+                    "media_partners_board_link",
                     "organizer",
                     "name",
                     "code",
@@ -245,6 +251,33 @@ class ConferenceAdmin(
             return "Save the conference first to access the schedule builder."
         url = reverse("admin:schedule_builder", kwargs={"object_id": obj.pk})
         return format_html('<a href="{}" class="button">Open Schedule Builder</a>', url)
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj and request.user.has_perm("media_partners.change_mediapartnership", obj):
+            return fieldsets
+
+        return [
+            (
+                name,
+                {
+                    **options,
+                    "fields": tuple(
+                        field
+                        for field in options["fields"]
+                        if field != "media_partners_board_link"
+                    ),
+                },
+            )
+            for name, options in fieldsets
+        ]
+
+    @admin.display(description="Media partners")
+    def media_partners_board_link(self, obj):
+        url = reverse("admin:media-partners-board", kwargs={"conference_id": obj.pk})
+        return format_html(
+            '<a href="{}" class="button">Open Media Partners Board</a>', url
+        )
 
     def get_urls(self):
         return [
