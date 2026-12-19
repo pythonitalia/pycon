@@ -1,17 +1,29 @@
-import { Badge, Card, Flex, Text, TextField } from "@radix-ui/themes";
+import { Badge, Card, Checkbox, Flex, Text, TextField } from "@radix-ui/themes";
 import clsx from "clsx";
 import { useState } from "react";
 import { useDrag } from "react-dnd";
 
 import type { MediaPartnershipStatus } from "../../types";
 import { type BoardCommunity, COMMUNITY_ITEM_TYPE } from "./drag-items";
+import { ALL, type BoardFilters, FilterSelect } from "./filters";
 
 type Props = {
   communities: BoardCommunity[];
+  total: number;
   statusLabels: Map<MediaPartnershipStatus, string>;
+  partnerConferences: string[];
+  filters: BoardFilters;
+  onChange: (change: Partial<BoardFilters>) => void;
 };
 
-export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
+export const CommunitiesColumn = ({
+  communities,
+  total,
+  statusLabels,
+  partnerConferences,
+  filters,
+  onChange,
+}: Props) => {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const shown = communities.filter((community) =>
@@ -25,7 +37,7 @@ export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
           Communities
         </Text>
         <Badge variant="soft" color="gray">
-          {query ? `${shown.length}/${communities.length}` : communities.length}
+          {shown.length === total ? total : `${shown.length}/${total}`}
         </Badge>
       </Flex>
       <TextField.Root
@@ -34,6 +46,30 @@ export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
+      {partnerConferences.length > 0 && (
+        <Flex direction="column" gap="2" mt="2" px="1">
+          <FilterSelect
+            label="Partner in"
+            value={filters.partnerIn}
+            onChange={(partnerIn) => onChange({ partnerIn })}
+            options={partnerConferences.map((code) => [code, code])}
+            allLabel="Any conference"
+          />
+          <Text as="label" size="1" color="gray">
+            <Flex gap="2" align="center">
+              <Checkbox
+                size="1"
+                checked={filters.publishedOnly}
+                disabled={filters.partnerIn === ALL}
+                onCheckedChange={(checked) =>
+                  onChange({ publishedOnly: checked === true })
+                }
+              />
+              Only published
+            </Flex>
+          </Text>
+        </Flex>
+      )}
 
       <Flex
         direction="column"
@@ -50,7 +86,7 @@ export const CommunitiesColumn = ({ communities, statusLabels }: Props) => {
         ))}
         {shown.length === 0 && (
           <Text size="1" color="gray">
-            {communities.length === 0
+            {total === 0
               ? "Every active community is on the board."
               : "No community matches."}
           </Text>

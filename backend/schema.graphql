@@ -198,6 +198,18 @@ type Community {
   websiteUrl: String
 }
 
+enum CommunityKind {
+  PYTHON_COMMUNITY
+  DIVERSITY
+  ASSOCIATION
+  OTHER
+}
+
+type CommunityKindOption {
+  value: CommunityKind!
+  label: String!
+}
+
 type Conference {
   id: ID!
   name(language: String = null): String!
@@ -742,6 +754,7 @@ type MediaPartnership {
   notes: String!
   communityName: String!
   languageCode: String!
+  kind: CommunityKind!
   assigneeName: String!
   contactEmails: [String!]!
   allowedStatuses: [MediaPartnershipStatus!]!
@@ -749,21 +762,34 @@ type MediaPartnership {
 
 type MediaPartnershipBoard {
   statuses: [MediaPartnershipStatusColumn!]!
+  kinds: [CommunityKindOption!]!
   partnerships: [MediaPartnership!]!
 
   """
   Active communities that are not yet in this conference. Empty when the viewer cannot add partnerships.
   """
   communities: [MediaPartnershipBoardCommunity!]!
+
+  """Codes of the other conferences that had media partners, newest first."""
+  partnerConferences: [String!]!
   canAddPartnerships: Boolean!
 }
 
 type MediaPartnershipBoardCommunity {
   id: ID!
   name: String!
+  kind: CommunityKind!
+
+  """Its media partnerships, newest conference first."""
+  editions: [MediaPartnershipBoardEdition!]!
   languageCode: String!
   lastConferenceCode: String!
   lastStatus: MediaPartnershipStatus
+}
+
+type MediaPartnershipBoardEdition {
+  conferenceCode: String!
+  status: MediaPartnershipStatus!
 }
 
 enum MediaPartnershipStatus {

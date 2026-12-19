@@ -1,4 +1,5 @@
 import threading
+from datetime import UTC, datetime
 
 import pytest
 from django.contrib.admin.models import LogEntry
@@ -12,7 +13,7 @@ from media_partners.board import (
     add_partnership,
     move_partnership,
 )
-from media_partners.models import MediaPartnership
+from media_partners.models import Community, MediaPartnership
 from media_partners.tests.factories import (
     CommunityContactFactory,
     CommunityFactory,
@@ -35,6 +36,7 @@ BOARD_QUERY = """query Board($conferenceId: ID!) {
             position
             communityName
             languageCode
+            kind
             assigneeName
             contactEmails
             allowedStatuses
@@ -90,7 +92,9 @@ def test_board_lists_the_partnerships_of_the_conference(
     CommunityContactFactory(community=partnership.community, email="")
     unassigned = MediaPartnershipFactory(
         conference=conference,
-        community=CommunityFactory(name="GrUSP", language=None),
+        community=CommunityFactory(
+            name="GrUSP", language=None, kind=Community.Kind.DIVERSITY
+        ),
         status=Status.FOLLOW_UP_SENT,
         position=1,
     )
@@ -119,6 +123,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "position": 0,
             "communityName": "PyBari",
             "languageCode": "it",
+            "kind": "OTHER",
             "assigneeName": "Ada Lovelace",
             "contactEmails": ["ada@pybari.it"],
             "allowedStatuses": [
@@ -135,6 +140,7 @@ def test_board_lists_the_partnerships_of_the_conference(
             "position": 1,
             "communityName": "GrUSP",
             "languageCode": "",
+            "kind": "DIVERSITY",
             "assigneeName": "",
             "contactEmails": [],
             "allowedStatuses": ["FOLLOW_UP_SENT"],
@@ -349,7 +355,17 @@ def test_a_move_reads_the_position_after_waiting_for_the_lock(admin_superuser):
 
 COMMUNITIES_QUERY = """query Board($conferenceId: ID!) {
     mediaPartnershipBoard(conferenceId: $conferenceId) {
-        communities { id name languageCode lastConferenceCode lastStatus }
+        communities {
+            id
+            name
+            kind
+            languageCode
+            lastConferenceCode
+            lastStatus
+            editions { conferenceCode status }
+        }
+        kinds { value label }
+        partnerConferences
         canAddPartnerships
     }
 }"""
@@ -385,12 +401,26 @@ def test_board_lists_the_active_communities_not_yet_in_the_conference(
     admin_graphql_api_client.force_login(admin_superuser)
     conference = ConferenceFactory()
     MediaPartnershipFactory(conference=conference)
-    pybari = CommunityFactory(name="PyBari", language=Language.objects.get(code="it"))
+    pybari = CommunityFactory(
+        name="PyBari",
+        language=Language.objects.get(code="it"),
+        kind=Community.Kind.PYTHON_COMMUNITY,
+    )
     MediaPartnershipFactory(
         community=pybari,
-        conference=ConferenceFactory(code="pycon2026"),
+        conference=ConferenceFactory(
+            code="pycon2026", start=datetime(2026, 5, 27, tzinfo=UTC)
+        ),
         status=Status.PUBLISHED,
     )
+    MediaPartnershipFactory(
+        community=pybari,
+        conference=ConferenceFactory(
+            code="pycon2025", start=datetime(2025, 5, 28, tzinfo=UTC)
+        ),
+        status=Status.DECLINED,
+    )
+    ConferenceFactory(code="pycon2024")
     grusp = CommunityFactory(name="grusp", language=None)
     CommunityFactory(name="Inactive", is_active=False)
 
@@ -399,21 +429,34 @@ def test_board_lists_the_active_communities_not_yet_in_the_conference(
     )
 
     assert not resp.get("errors")
-    assert resp["data"]["mediaPartnershipBoard"]["canAddPartnerships"]
-    assert resp["data"]["mediaPartnershipBoard"]["communities"] == [
+    board = resp["data"]["mediaPartnershipBoard"]
+    assert board["canAddPartnerships"]
+    assert board["kinds"][0] == {
+        "value": "PYTHON_COMMUNITY",
+        "label": "Python community",
+    }
+    assert board["partnerConferences"] == ["pycon2026", "pycon2025"]
+    assert board["communities"] == [
         {
             "id": str(grusp.id),
             "name": "grusp",
+            "kind": "OTHER",
             "languageCode": "",
             "lastConferenceCode": "",
             "lastStatus": None,
+            "editions": [],
         },
         {
             "id": str(pybari.id),
             "name": "PyBari",
+            "kind": "PYTHON_COMMUNITY",
             "languageCode": "it",
             "lastConferenceCode": "pycon2026",
             "lastStatus": "PUBLISHED",
+            "editions": [
+                {"conferenceCode": "pycon2026", "status": "PUBLISHED"},
+                {"conferenceCode": "pycon2025", "status": "DECLINED"},
+            ],
         },
     ]
 
