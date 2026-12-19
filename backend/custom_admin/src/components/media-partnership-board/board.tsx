@@ -1,5 +1,5 @@
 import { Callout, Flex, Heading, Spinner, Text } from "@radix-ui/themes";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import type { MediaPartnershipStatus } from "../../types";
 import { useCurrentConference } from "../utils/conference";
@@ -44,6 +44,10 @@ export const Board = () => {
     );
   }
 
+  // A transition keeps the board and the error on screen: a plain refetch
+  // suspends and shows the full-page spinner.
+  const reload = () => startTransition(() => void refetch());
+
   const move = async (
     partnership: Partnership,
     status: MediaPartnershipStatus,
@@ -59,11 +63,11 @@ export const Board = () => {
       const moved = result.data?.moveMediaPartnership;
       if (moved?.__typename === "MoveMediaPartnershipError") {
         setMoveError(moved.message);
-        refetch();
+        reload();
       }
     } catch (e) {
       setMoveError(e instanceof Error ? e.message : String(e));
-      refetch();
+      reload();
     }
   };
 

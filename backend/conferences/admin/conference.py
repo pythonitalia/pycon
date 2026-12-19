@@ -252,6 +252,26 @@ class ConferenceAdmin(
         url = reverse("admin:schedule_builder", kwargs={"object_id": obj.pk})
         return format_html('<a href="{}" class="button">Open Schedule Builder</a>', url)
 
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj and request.user.has_perm("media_partners.change_mediapartnership", obj):
+            return fieldsets
+
+        return [
+            (
+                name,
+                {
+                    **options,
+                    "fields": tuple(
+                        field
+                        for field in options["fields"]
+                        if field != "media_partners_board_link"
+                    ),
+                },
+            )
+            for name, options in fieldsets
+        ]
+
     @admin.display(description="Media partners")
     def media_partners_board_link(self, obj):
         if not obj.pk:

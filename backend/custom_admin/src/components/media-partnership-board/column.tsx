@@ -54,7 +54,7 @@ export const Column = ({ status, label, partnerships, onMove }: Props) => {
       },
       collect: (monitor) => ({
         isDragging: monitor.getItemType() === PARTNERSHIP_ITEM_TYPE,
-        isOver: monitor.isOver(),
+        isOver: monitor.isOver({ shallow: true }),
         canDrop: monitor.canDrop(),
       }),
     }),
@@ -83,7 +83,7 @@ export const Column = ({ status, label, partnerships, onMove }: Props) => {
         </Badge>
       </Flex>
 
-      <Flex direction="column" gap="2">
+      <Flex direction="column">
         {partnerships.map((partnership) => (
           <PartnershipCard
             key={partnership.id}

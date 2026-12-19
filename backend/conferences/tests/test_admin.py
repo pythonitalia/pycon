@@ -21,6 +21,7 @@ from django.core import exceptions
 from django.forms.fields import BooleanField
 from pytest import fixture, mark, raises
 from django.contrib.admin.sites import AdminSite
+from django.contrib.auth.models import Permission
 from django.urls import reverse
 
 from conferences.admin import (
@@ -1193,3 +1194,28 @@ def test_media_partners_board_link():
 
     assert reverse("admin:media-partners-board", args=[conference.id]) in link
     assert unsaved == "Save the conference first to access the media partners board."
+
+
+def test_media_partners_board_link_needs_permission_on_the_conference(rf, admin_user):
+    admin = ConferenceAdmin(Conference, AdminSite())
+    conference = ConferenceFactory()
+
+    def fields_for(user):
+        request = rf.get("/")
+        request.user = user
+        return [
+            field
+            for _, options in admin.get_fieldsets(request, conference)
+            for field in options["fields"]
+        ]
+
+    without_permission = fields_for(admin_user)
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    admin_user.admin_conferences.add(conference.id)
+    with_permission = fields_for(type(admin_user).objects.get(pk=admin_user.pk))
+
+    assert "media_partners_board_link" not in without_permission
+    assert "media_partners_board_link" in with_permission
+    assert "schedule_builder_link" in without_permission
