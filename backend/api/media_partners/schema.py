@@ -50,15 +50,19 @@ MoveMediaPartnershipResult = Annotated[
 def move_media_partnership(
     info: Info, input: MoveMediaPartnershipInput
 ) -> MoveMediaPartnershipResult:
+    not_found = MoveMediaPartnershipError(
+        message="This media partnership is not in this conference."
+    )
+    if not str(input.id).isdigit():
+        return not_found
+
     partnership = (
         models.MediaPartnership.objects.for_conference(input.conference_id)
         .filter(id=input.id)
         .first()
     )
     if partnership is None:
-        return MoveMediaPartnershipError(
-            message="This media partnership is not in this conference."
-        )
+        return not_found
 
     try:
         move_partnership(
@@ -67,6 +71,8 @@ def move_media_partnership(
             position=input.position,
             moved_by=info.context.request.user,
         )
+    except models.MediaPartnership.DoesNotExist:
+        return not_found
     except models.InvalidStatusTransition as e:
         return MoveMediaPartnershipError(message=str(e))
 

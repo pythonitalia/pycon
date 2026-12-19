@@ -53,23 +53,32 @@ class CanSeeSubmissions(BasePermission):
         return check_if_user_can_vote(user, conference)
 
 
-class CanEditSchedule(IsStaffPermission):
-    message = "Cannot edit schedule"
+class HasConferencePermission(IsStaffPermission):
+    permission: str
 
     def has_permission(self, source, info, **kwargs):
         if not super().has_permission(source, info, **kwargs):
             return False
 
-        from conferences.models import Conference
+        from conferences import models as conference_models
 
         input = kwargs.get("input")
         conference_id = kwargs.get(
             "conference_id", input.conference_id if input else None
         )
-        assert conference_id
+        if not str(conference_id).isdigit():
+            return False
 
-        conference = Conference.objects.filter(id=conference_id).first()
-        assert conference
+        conference = conference_models.Conference.objects.filter(
+            id=conference_id
+        ).first()
+        if conference is None:
+            return False
 
         user = info.context.request.user
-        return user.has_perm("schedule.change_scheduleitem", conference)
+        return user.has_perm(self.permission, conference)
+
+
+class CanEditSchedule(HasConferencePermission):
+    message = "Cannot edit schedule"
+    permission = "schedule.change_scheduleitem"

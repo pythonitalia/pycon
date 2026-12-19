@@ -42,16 +42,16 @@ class MediaPartnership:
     position: strawberry.auto
     notes: strawberry.auto
 
-    @strawberry_django.field(only=["community__name"])
+    @strawberry.field
     def community_name(self) -> str:
         return self.community.name
 
-    @strawberry_django.field(only=["community__language__code"])
+    @strawberry.field
     def language_code(self) -> str:
         language = self.community.language
         return language.code if language else ""
 
-    @strawberry_django.field(only=["assignee__full_name", "assignee__email"])
+    @strawberry.field
     def assignee_name(self) -> str:
         if self.assignee is None:
             return ""
@@ -60,7 +60,10 @@ class MediaPartnership:
 
     @strawberry.field
     def allowed_statuses(self) -> list[MediaPartnershipStatus]:
-        return sorted(self.ALLOWED_TRANSITIONS[self.status])
+        # The own status is allowed too: a drop in the same column reorders.
+        return sorted(
+            {self.Status(self.status), *self.ALLOWED_TRANSITIONS[self.status]}
+        )
 
 
 @strawberry.type

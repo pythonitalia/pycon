@@ -1,15 +1,24 @@
 from django.db import transaction
+from django.utils import timezone
 
-from media_partners.models import MediaPartnership
+from media_partners.models import MediaPartnership, MediaPartnershipStatus
+from users.models import User
 
 
-def move_partnership(partnership: MediaPartnership, *, status, position, moved_by):
+def move_partnership(
+    partnership: MediaPartnership,
+    *,
+    status: MediaPartnershipStatus,
+    position: int,
+    moved_by: User,
+) -> None:
     with transaction.atomic():
-        # Moves within a conference run one at a time, so positions never overlap.
+        # Moves in a conference run one at a time; locking in pk order avoids
+        # deadlocks between two moves.
         list(
-            MediaPartnership.objects.select_for_update().filter(
-                conference_id=partnership.conference_id
-            )
+            MediaPartnership.objects.select_for_update()
+            .filter(conference_id=partnership.conference_id)
+            .order_by("pk")
         )
         partnership.refresh_from_db(fields=["status"])
         if status != partnership.status:
@@ -23,8 +32,10 @@ def move_partnership(partnership: MediaPartnership, *, status, position, moved_b
             .order_by("position", "id")
         )
         column.insert(max(0, min(position, len(column))), partnership)
+        now = timezone.now()
         for index, item in enumerate(column):
             item.position = index
+            item.modified = now
 
-        # bulk_update writes only position, so it cannot overwrite the status.
-        MediaPartnership.objects.bulk_update(column, ["position"])
+        # bulk_update writes only these fields, so it cannot overwrite the status.
+        MediaPartnership.objects.bulk_update(column, ["position", "modified"])
