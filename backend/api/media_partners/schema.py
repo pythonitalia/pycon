@@ -9,10 +9,12 @@ from api.media_partners.ids import as_pk
 from api.media_partners.permissions import CanAddMediaPartners, CanEditMediaPartners
 from api.media_partners.types import (
     CommunityKindOption,
+    AddMediaPartnershipError,
     MediaPartnershipBoard,
-    MediaPartnershipBoardError,
     MediaPartnershipStatus,
     MediaPartnershipStatusColumn,
+    MoveMediaPartnershipError,
+    SendMediaPartnerInvitationError,
 )
 from conferences import models as conference_models
 from media_partners import models
@@ -85,12 +87,6 @@ def _partnership(
     )
 
 
-MediaPartnershipBoardResult = Annotated[
-    Union[MediaPartnershipBoard, MediaPartnershipBoardError],
-    strawberry.union(name="MediaPartnershipBoardResult"),
-]
-
-
 @strawberry.field(permission_classes=[CanEditMediaPartners])
 def media_partnership_board(
     info: Info, conference_id: strawberry.ID
@@ -106,13 +102,19 @@ class MoveMediaPartnershipInput:
     position: int
 
 
+MoveMediaPartnershipResult = Annotated[
+    Union[MediaPartnershipBoard, MoveMediaPartnershipError],
+    strawberry.union(name="MoveMediaPartnershipResult"),
+]
+
+
 @strawberry.mutation(permission_classes=[CanEditMediaPartners])
 def move_media_partnership(
     info: Info, input: MoveMediaPartnershipInput
-) -> MediaPartnershipBoardResult:
+) -> MoveMediaPartnershipResult:
     partnership = _partnership(input.conference_id, input.id)
     if partnership is None:
-        return MediaPartnershipBoardError(message=NOT_IN_CONFERENCE)
+        return MoveMediaPartnershipError(message=NOT_IN_CONFERENCE)
 
     try:
         move_partnership(
@@ -122,9 +124,9 @@ def move_media_partnership(
             moved_by=info.context.request.user,
         )
     except models.MediaPartnership.DoesNotExist:
-        return MediaPartnershipBoardError(message=NOT_IN_CONFERENCE)
+        return MoveMediaPartnershipError(message=NOT_IN_CONFERENCE)
     except models.InvalidStatusTransition as e:
-        return MediaPartnershipBoardError(message=str(e))
+        return MoveMediaPartnershipError(message=str(e))
 
     return _board(info, input.conference_id)
 
@@ -136,14 +138,20 @@ class AddMediaPartnershipInput:
     position: int
 
 
+AddMediaPartnershipResult = Annotated[
+    Union[MediaPartnershipBoard, AddMediaPartnershipError],
+    strawberry.union(name="AddMediaPartnershipResult"),
+]
+
+
 @strawberry.mutation(permission_classes=[CanAddMediaPartners])
 def add_media_partnership(
     info: Info, input: AddMediaPartnershipInput
-) -> MediaPartnershipBoardResult:
+) -> AddMediaPartnershipResult:
     pk = as_pk(input.community_id)
     community = models.Community.objects.filter(id=pk).first() if pk else None
     if community is None:
-        return MediaPartnershipBoardError(message="This community does not exist.")
+        return AddMediaPartnershipError(message="This community does not exist.")
 
     try:
         add_partnership(
@@ -153,7 +161,7 @@ def add_media_partnership(
             added_by=info.context.request.user,
         )
     except CannotAddPartnership as e:
-        return MediaPartnershipBoardError(message=str(e))
+        return AddMediaPartnershipError(message=str(e))
 
     return _board(info, input.conference_id)
 
@@ -164,18 +172,24 @@ class SendMediaPartnerInvitationInput:
     id: strawberry.ID
 
 
+SendMediaPartnerInvitationResult = Annotated[
+    Union[MediaPartnershipBoard, SendMediaPartnerInvitationError],
+    strawberry.union(name="SendMediaPartnerInvitationResult"),
+]
+
+
 @strawberry.mutation(permission_classes=[CanEditMediaPartners])
 def send_media_partner_invitation(
     info: Info, input: SendMediaPartnerInvitationInput
-) -> MediaPartnershipBoardResult:
+) -> SendMediaPartnerInvitationResult:
     partnership = _partnership(input.conference_id, input.id)
     if partnership is None:
-        return MediaPartnershipBoardError(message=NOT_IN_CONFERENCE)
+        return SendMediaPartnerInvitationError(message=NOT_IN_CONFERENCE)
 
     try:
         send_invitation(partnership, sent_by=info.context.request.user)
     except (InvitationError, models.InvalidStatusTransition) as e:
-        return MediaPartnershipBoardError(message=str(e))
+        return SendMediaPartnerInvitationError(message=str(e))
 
     return _board(info, input.conference_id)
 

@@ -128,7 +128,7 @@ export const Board = () => {
         },
       });
       const moved = result.data?.moveMediaPartnership;
-      return moved?.__typename === "MediaPartnershipBoardError"
+      return moved?.__typename === "MoveMediaPartnershipError"
         ? moved.message
         : null;
     });
@@ -141,7 +141,7 @@ export const Board = () => {
         },
       });
       const added = result.data?.addMediaPartnership;
-      return added?.__typename === "MediaPartnershipBoardError"
+      return added?.__typename === "AddMediaPartnershipError"
         ? added.message
         : null;
     });
@@ -152,7 +152,7 @@ export const Board = () => {
         variables: { input: { conferenceId, id: partnership.id } },
       });
       const sent = result.data?.sendMediaPartnerInvitation;
-      return sent?.__typename === "MediaPartnershipBoardError"
+      return sent?.__typename === "SendMediaPartnerInvitationError"
         ? sent.message
         : null;
     });

@@ -49,7 +49,7 @@ MOVE_MUTATION = """mutation Move($input: MoveMediaPartnershipInput!) {
     moveMediaPartnership(input: $input) {
         __typename
         ... on MediaPartnershipBoard { partnerships { communityName status } }
-        ... on MediaPartnershipBoardError { message }
+        ... on MoveMediaPartnershipError { message }
     }
 }"""
 
@@ -297,12 +297,12 @@ def test_a_refused_move_is_an_error_and_changes_nothing(
     ]
 
     assert not_allowed["data"]["moveMediaPartnership"] == {
-        "__typename": "MediaPartnershipBoardError",
+        "__typename": "MoveMediaPartnershipError",
         "message": f"{partnership} cannot go from To contact to "
         "Published on the website",
     }
     not_found = {
-        "__typename": "MediaPartnershipBoardError",
+        "__typename": "MoveMediaPartnershipError",
         "message": "This media partnership is not in this conference.",
     }
     assert other_conference_move["data"]["moveMediaPartnership"] == not_found
@@ -380,7 +380,7 @@ ADD_MUTATION = """mutation Add($input: AddMediaPartnershipInput!) {
             partnerships { communityName status }
             communities { name }
         }
-        ... on MediaPartnershipBoardError { message }
+        ... on AddMediaPartnershipError { message }
     }
 }"""
 
@@ -609,7 +609,7 @@ INVITE_MUTATION = """mutation Invite($input: SendMediaPartnerInvitationInput!) {
     sendMediaPartnerInvitation(input: $input) {
         __typename
         ... on MediaPartnershipBoard { partnerships { communityName status } }
-        ... on MediaPartnershipBoardError { message }
+        ... on SendMediaPartnerInvitationError { message }
     }
 }"""
 

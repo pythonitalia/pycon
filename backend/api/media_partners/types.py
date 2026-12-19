@@ -157,5 +157,15 @@ class MediaPartnershipBoard:
 
 
 @strawberry.type
-class MediaPartnershipBoardError:
+class MoveMediaPartnershipError:
+    message: str
+
+
+@strawberry.type
+class AddMediaPartnershipError:
+    message: str
+
+
+@strawberry.type
+class SendMediaPartnerInvitationError:
     message: str
