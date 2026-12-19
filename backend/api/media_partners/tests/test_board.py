@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.admin.models import LogEntry
+from django.contrib.auth.models import Permission
 
 from conferences.tests.factories import ConferenceFactory
 from languages.models import Language
@@ -29,7 +30,7 @@ BOARD_QUERY = """query Board($conferenceId: ID!) {
 MOVE_MUTATION = """mutation Move($input: MoveMediaPartnershipInput!) {
     moveMediaPartnership(input: $input) {
         __typename
-        ... on MediaPartnership { id status position }
+        ... on MediaPartnershipBoard { partnerships { communityName status } }
         ... on MoveMediaPartnershipError { message }
     }
 }"""
@@ -126,10 +127,11 @@ def test_board_of_a_conference_that_does_not_exist_is_denied(
     assert board["errors"][0]["message"] == "Cannot edit media partners"
 
 
+@pytest.mark.parametrize("is_staff", [True, False])
 def test_board_needs_permission_to_change_media_partnerships(
-    admin_graphql_api_client,
+    admin_graphql_api_client, is_staff
 ):
-    admin_graphql_api_client.force_login(UserFactory(is_staff=True))
+    admin_graphql_api_client.force_login(UserFactory(is_staff=is_staff))
     partnership = MediaPartnershipFactory()
 
     board = admin_graphql_api_client.query(
@@ -141,6 +143,34 @@ def test_board_needs_permission_to_change_media_partnerships(
     assert move["errors"][0]["message"] == "Cannot edit media partners"
     partnership.refresh_from_db()
     assert partnership.status == Status.TO_CONTACT
+
+
+def test_board_is_limited_to_the_conferences_the_user_administers(
+    admin_graphql_api_client, admin_user
+):
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    own = MediaPartnershipFactory()
+    other = MediaPartnershipFactory()
+    admin_user.admin_conferences.add(own.conference_id)
+    admin_graphql_api_client.force_login(admin_user)
+
+    own_board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": own.conference_id}
+    )
+    own_move = _move(admin_graphql_api_client, own, "CONTACTED", 0)
+    other_board = admin_graphql_api_client.query(
+        BOARD_QUERY, variables={"conferenceId": other.conference_id}
+    )
+    other_move = _move(admin_graphql_api_client, other, "CONTACTED", 0)
+
+    assert not own_board.get("errors")
+    assert not own_move.get("errors")
+    assert other_board["errors"][0]["message"] == "Cannot edit media partners"
+    assert other_move["errors"][0]["message"] == "Cannot edit media partners"
+    other.refresh_from_db()
+    assert other.status == Status.TO_CONTACT
 
 
 def test_moving_a_card_changes_status_and_order(
@@ -162,14 +192,19 @@ def test_moving_a_card_changes_status_and_order(
     resp = _move(admin_graphql_api_client, pybari, "CONTACTED", 1)
 
     assert not resp.get("errors")
-    assert resp["data"]["moveMediaPartnership"]["status"] == "CONTACTED"
+    assert resp["data"]["moveMediaPartnership"]["partnerships"] == [
+        {"communityName": name, "status": "CONTACTED"}
+        for name in ["GrUSP", "PyBari", "PyRoma"]
+    ]
     assert _column(conference, Status.CONTACTED) == ["GrUSP", "PyBari", "PyRoma"]
     assert _column(conference, Status.TO_CONTACT) == []
     assert LogEntry.objects.get().object_id == str(pybari.id)
+    pyroma = MediaPartnership.objects.get(community__name="PyRoma")
 
     _move(admin_graphql_api_client, pybari, "CONTACTED", 0)
 
     assert _column(conference, Status.CONTACTED) == ["PyBari", "GrUSP", "PyRoma"]
+    assert MediaPartnership.objects.get(pk=pyroma.pk).modified == pyroma.modified
 
 
 @pytest.mark.parametrize(
@@ -242,9 +277,8 @@ def test_a_partnership_deleted_during_the_move_is_not_found(
 ):
     admin_graphql_api_client.force_login(admin_superuser)
     partnership = MediaPartnershipFactory()
-    mocker.patch(
-        "api.media_partners.schema.move_partnership",
-        side_effect=MediaPartnership.DoesNotExist,
+    mocker.patch.object(
+        MediaPartnership, "refresh_from_db", side_effect=MediaPartnership.DoesNotExist
     )
 
     resp = _move(admin_graphql_api_client, partnership, "CONTACTED", 0)

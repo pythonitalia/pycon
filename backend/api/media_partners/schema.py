@@ -6,7 +6,6 @@ from strawberry.tools import create_type
 from api.context import Info
 from api.media_partners.permissions import CanEditMediaPartners
 from api.media_partners.types import (
-    MediaPartnership,
     MediaPartnershipBoard,
     MediaPartnershipStatus,
     MediaPartnershipStatusColumn,
@@ -16,8 +15,7 @@ from media_partners import models
 from media_partners.board import move_partnership
 
 
-@strawberry.field(permission_classes=[CanEditMediaPartners])
-def media_partnership_board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
+def _board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
     partnerships = (
         models.MediaPartnership.objects.for_conference(conference_id)
         .select_related("community__language", "assignee")
@@ -25,11 +23,18 @@ def media_partnership_board(conference_id: strawberry.ID) -> MediaPartnershipBoa
     )
     return MediaPartnershipBoard(
         statuses=[
-            MediaPartnershipStatusColumn(value=status, label=status.label)
-            for status in models.MediaPartnership.Status
+            MediaPartnershipStatusColumn(
+                value=models.MediaPartnership.Status(value), label=label
+            )
+            for value, label in models.MediaPartnership.Status.choices
         ],
         partnerships=list(partnerships),
     )
+
+
+@strawberry.field(permission_classes=[CanEditMediaPartners])
+def media_partnership_board(conference_id: strawberry.ID) -> MediaPartnershipBoard:
+    return _board(conference_id)
 
 
 @strawberry.input
@@ -41,7 +46,7 @@ class MoveMediaPartnershipInput:
 
 
 MoveMediaPartnershipResult = Annotated[
-    Union[MediaPartnership, MoveMediaPartnershipError],
+    Union[MediaPartnershipBoard, MoveMediaPartnershipError],
     strawberry.union(name="MoveMediaPartnershipResult"),
 ]
 
@@ -76,7 +81,7 @@ def move_media_partnership(
     except models.InvalidStatusTransition as e:
         return MoveMediaPartnershipError(message=str(e))
 
-    return partnership
+    return _board(input.conference_id)
 
 
 MediaPartnersQuery = create_type("MediaPartnersQuery", [media_partnership_board])

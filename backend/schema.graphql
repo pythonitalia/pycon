@@ -776,7 +776,7 @@ input MoveMediaPartnershipInput {
   position: Int!
 }
 
-union MoveMediaPartnershipResult = MediaPartnership | MoveMediaPartnershipError
+union MoveMediaPartnershipResult = MediaPartnershipBoard | MoveMediaPartnershipError
 
 input MultiLingualInput {
   en: String! = ""

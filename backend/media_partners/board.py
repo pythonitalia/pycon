@@ -33,9 +33,12 @@ def move_partnership(
         )
         column.insert(max(0, min(position, len(column))), partnership)
         now = timezone.now()
+        moved = []
         for index, item in enumerate(column):
-            item.position = index
-            item.modified = now
+            if item.position != index:
+                item.position = index
+                item.modified = now
+                moved.append(item)
 
         # bulk_update writes only these fields, so it cannot overwrite the status.
-        MediaPartnership.objects.bulk_update(column, ["position", "modified"])
+        MediaPartnership.objects.bulk_update(moved, ["position", "modified"])
