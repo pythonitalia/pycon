@@ -6,11 +6,17 @@ type Accordion {
   isOpen: Boolean!
 }
 
+type AddMediaPartnershipError {
+  message: String!
+}
+
 input AddMediaPartnershipInput {
   conferenceId: ID!
   communityId: ID!
   position: Int!
 }
+
+union AddMediaPartnershipResult = MediaPartnershipBoard | AddMediaPartnershipError
 
 enum AgeGroup {
   range_under_18
@@ -788,12 +794,6 @@ type MediaPartnershipBoardEdition {
   isPublished: Boolean!
 }
 
-type MediaPartnershipBoardError {
-  message: String!
-}
-
-union MediaPartnershipBoardResult = MediaPartnershipBoard | MediaPartnershipBoardError
-
 enum MediaPartnershipStatus {
   TO_CONTACT
   CONTACTED
@@ -820,12 +820,18 @@ type MenuLink {
   isPrimary: Boolean!
 }
 
+type MoveMediaPartnershipError {
+  message: String!
+}
+
 input MoveMediaPartnershipInput {
   conferenceId: ID!
   id: ID!
   status: MediaPartnershipStatus!
   position: Int!
 }
+
+union MoveMediaPartnershipResult = MediaPartnershipBoard | MoveMediaPartnershipError
 
 input MultiLingualInput {
   en: String! = ""
@@ -873,9 +879,9 @@ type Mutation {
   sendSponsorLead(input: SendSponsorLeadInput!): SendSponsorLeadOutput!
   updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
-  moveMediaPartnership(input: MoveMediaPartnershipInput!): MediaPartnershipBoardResult!
-  addMediaPartnership(input: AddMediaPartnershipInput!): MediaPartnershipBoardResult!
-  sendMediaPartnerInvitation(input: SendMediaPartnerInvitationInput!): MediaPartnershipBoardResult!
+  moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
+  addMediaPartnership(input: AddMediaPartnershipInput!): AddMediaPartnershipResult!
+  sendMediaPartnerInvitation(input: SendMediaPartnerInvitationInput!): SendMediaPartnerInvitationResult!
 }
 
 type NewsArticle {
@@ -1331,10 +1337,16 @@ union SendGrantReplyResult = Grant | SendGrantReplyError
 
 union SendGrantResult = Grant | GrantErrors
 
+type SendMediaPartnerInvitationError {
+  message: String!
+}
+
 input SendMediaPartnerInvitationInput {
   conferenceId: ID!
   id: ID!
 }
+
+union SendMediaPartnerInvitationResult = MediaPartnershipBoard | SendMediaPartnerInvitationError
 
 input SendSponsorLeadInput {
   fullname: String!

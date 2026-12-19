@@ -14,12 +14,20 @@ type BoardResult =
   | ({
       __typename: "MediaPartnershipBoard";
     } & MediaPartnershipBoardFragmentFragment)
-  | { __typename: "MediaPartnershipBoardError"; message: string }
+  | {
+      __typename:
+        | "MoveMediaPartnershipError"
+        | "AddMediaPartnershipError"
+        | "SendMediaPartnerInvitationError";
+      message: string;
+    }
   | null
   | undefined;
 
 const refusalOf = (result: BoardResult) =>
-  result?.__typename === "MediaPartnershipBoardError" ? result.message : null;
+  result && result.__typename !== "MediaPartnershipBoard"
+    ? result.message
+    : null;
 
 // Each action returns the server's refusal message, or null once saved.
 export const useBoardMutations = (conferenceId: string) => {
