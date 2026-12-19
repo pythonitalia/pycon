@@ -2,6 +2,9 @@
 {% block object-tools-items %}
 {{ block.super }}
 <li>
+  <a class="historylink" href="{% url 'admin:media-partners-board' %}{% if request.GET.conference__id__exact %}?conference={{ request.GET.conference__id__exact|urlencode }}{% endif %}">Open board</a>
+</li>
+<li>
   <a class="historylink" href="{% url 'admin:media-partners-import-notion' %}">Import from Notion</a>
 </li>
 {% endblock %}
