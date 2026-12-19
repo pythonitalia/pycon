@@ -3,19 +3,18 @@ import clsx from "clsx";
 import { useDrag, useDrop } from "react-dnd";
 
 import type { MediaPartnershipStatus } from "../../types";
-import type { MediaPartnershipBoardFragmentFragment } from "./media-partnership-board.generated";
-
-export type Partnership =
-  MediaPartnershipBoardFragmentFragment["partnerships"][number];
-
-export type DraggedPartnership = { partnership: Partnership };
-
-export const PARTNERSHIP_ITEM_TYPE = "mediaPartnership";
+import {
+  BOARD_ITEM_TYPES,
+  type DraggedItem,
+  PARTNERSHIP_ITEM_TYPE,
+  type Partnership,
+  canDropIn,
+} from "./drag-items";
 
 type Props = {
   partnership: Partnership;
   columnStatus: MediaPartnershipStatus;
-  onDropBefore: (dragged: Partnership, target: Partnership) => void;
+  onDropBefore: (item: DraggedItem, target: Partnership) => void;
 };
 
 export const PartnershipCard = ({
@@ -32,16 +31,11 @@ export const PartnershipCard = ({
     [partnership],
   );
 
-  const [{ isOver }, dropRef] = useDrop<
-    DraggedPartnership,
-    void,
-    { isOver: boolean }
-  >(
+  const [{ isOver }, dropRef] = useDrop<DraggedItem, void, { isOver: boolean }>(
     () => ({
-      accept: PARTNERSHIP_ITEM_TYPE,
-      canDrop: (dragged) =>
-        dragged.partnership.allowedStatuses.includes(columnStatus),
-      drop: (dragged) => onDropBefore(dragged.partnership, partnership),
+      accept: BOARD_ITEM_TYPES,
+      canDrop: (item) => canDropIn(columnStatus, item),
+      drop: (item) => onDropBefore(item, partnership),
       collect: (monitor) => ({
         isOver: monitor.isOver() && monitor.canDrop(),
       }),

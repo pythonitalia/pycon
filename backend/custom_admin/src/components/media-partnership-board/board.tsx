@@ -1,12 +1,16 @@
+import type { ApolloCache } from "@apollo/client";
 import { Callout, Flex, Heading, Spinner, Text } from "@radix-ui/themes";
 import { startTransition, useState } from "react";
 
 import type { MediaPartnershipStatus } from "../../types";
 import { useCurrentConference } from "../utils/conference";
-import type { Partnership } from "./card";
+import { useAddMediaPartnershipMutation } from "./add-media-partnership.generated";
 import { Column } from "./column";
+import { CommunitiesColumn } from "./communities-column";
+import type { BoardCommunity, Partnership } from "./drag-items";
 import {
   MediaPartnershipBoardDocument,
+  type MediaPartnershipBoardFragmentFragment,
   useMediaPartnershipBoardSuspenseQuery,
 } from "./media-partnership-board.generated";
 import { useMoveMediaPartnershipMutation } from "./move-media-partnership.generated";
@@ -17,24 +21,39 @@ export const Board = () => {
     variables: { conferenceId },
     errorPolicy: "all",
   });
-  const [moveError, setMoveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The board has no id, so Apollo cannot merge a mutation result into the
+  // board query on its own.
+  const writeBoard = (
+    cache: ApolloCache<unknown>,
+    board: MediaPartnershipBoardFragmentFragment,
+  ) =>
+    cache.writeQuery({
+      query: MediaPartnershipBoardDocument,
+      variables: { conferenceId },
+      data: { mediaPartnershipBoard: board },
+    });
+
   const [movePartnership, { loading: isMoving }] =
     useMoveMediaPartnershipMutation({
       update(cache, { data }) {
         const result = data?.moveMediaPartnership;
-        if (result?.__typename !== "MediaPartnershipBoard") {
-          return;
+        if (result?.__typename === "MediaPartnershipBoard") {
+          writeBoard(cache, result);
         }
-
-        // The board has no id, so Apollo cannot merge the result into the
-        // board query on its own.
-        cache.writeQuery({
-          query: MediaPartnershipBoardDocument,
-          variables: { conferenceId },
-          data: { mediaPartnershipBoard: result },
-        });
       },
     });
+  const [addPartnership, { loading: isAdding }] =
+    useAddMediaPartnershipMutation({
+      update(cache, { data }) {
+        const result = data?.addMediaPartnership;
+        if (result?.__typename === "MediaPartnershipBoard") {
+          writeBoard(cache, result);
+        }
+      },
+    });
+  const isSaving = isMoving || isAdding;
 
   if (error || !data?.mediaPartnershipBoard) {
     return (
@@ -48,49 +67,78 @@ export const Board = () => {
   // suspends and shows the full-page spinner.
   const reload = () => startTransition(() => void refetch());
 
-  const move = async (
-    partnership: Partnership,
-    status: MediaPartnershipStatus,
-    position: number,
-  ) => {
-    if (isMoving) {
+  // Runs one change at a time and returns the refusal message, if any.
+  const save = async (change: () => Promise<string | null>) => {
+    if (isSaving) {
       return;
     }
 
-    setMoveError(null);
+    setSaveError(null);
     try {
+      const refusal = await change();
+      if (refusal) {
+        setSaveError(refusal);
+        reload();
+      }
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : String(e));
+      reload();
+    }
+  };
+
+  const move = (
+    partnership: Partnership,
+    status: MediaPartnershipStatus,
+    position: number,
+  ) =>
+    save(async () => {
       const result = await movePartnership({
         variables: {
           input: { conferenceId, id: partnership.id, status, position },
         },
       });
       const moved = result.data?.moveMediaPartnership;
-      if (moved?.__typename === "MoveMediaPartnershipError") {
-        setMoveError(moved.message);
-        reload();
-      }
-    } catch (e) {
-      setMoveError(e instanceof Error ? e.message : String(e));
-      reload();
-    }
-  };
+      return moved?.__typename === "MoveMediaPartnershipError"
+        ? moved.message
+        : null;
+    });
 
-  const { statuses, partnerships } = data.mediaPartnershipBoard;
+  const add = (community: BoardCommunity, position: number) =>
+    save(async () => {
+      const result = await addPartnership({
+        variables: {
+          input: { conferenceId, communityId: community.id, position },
+        },
+      });
+      const added = result.data?.addMediaPartnership;
+      return added?.__typename === "AddMediaPartnershipError"
+        ? added.message
+        : null;
+    });
+
+  const { statuses, partnerships, communities } = data.mediaPartnershipBoard;
+  const statusLabels = new Map(
+    statuses.map((status) => [status.value, status.label]),
+  );
 
   return (
     <Flex direction="column" gap="4">
       <Flex align="center" gap="3">
         <Heading size="6">Media partners</Heading>
-        {isMoving && <Spinner />}
+        {isSaving && <Spinner />}
       </Flex>
 
-      {moveError && (
+      {saveError && (
         <Callout.Root color="red">
-          <Callout.Text>{moveError}</Callout.Text>
+          <Callout.Text>{saveError}</Callout.Text>
         </Callout.Root>
       )}
 
       <Flex gap="3" align="start" className="overflow-x-auto pb-4">
+        <CommunitiesColumn
+          communities={communities}
+          statusLabels={statusLabels}
+        />
         {statuses.map((status) => (
           <Column
             key={status.value}
@@ -100,6 +148,7 @@ export const Board = () => {
               (partnership) => partnership.status === status.value,
             )}
             onMove={move}
+            onAdd={add}
           />
         ))}
       </Flex>
