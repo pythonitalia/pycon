@@ -51,6 +51,8 @@ def test_send_pending_email_task_sends_data_correctly():
     assert pending_email_1.status == SentEmail.Status.sent
     assert pending_email_1.message_id.startswith("local-")
     assert pending_email_1.sent_at.isoformat() == "2021-01-01T12:00:00+00:00"
+    assert pending_email_1.body == ""
+    assert pending_email_1.text_body == ""
 
 
 def test_send_pending_email_task_doesnt_double_send():

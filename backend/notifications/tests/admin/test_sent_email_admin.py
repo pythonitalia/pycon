@@ -32,6 +32,9 @@ def test_get_view_on_site_url():
         "admin:view-sent-email", args=[sent_email.id]
     )
 
+    sent_email.mark_as_sent("message-id")
+    assert not admin.get_view_on_site_url(sent_email)
+
 
 def test_sent_email_admin_queryset(rf, admin_user):
     sent_email = SentEmailFactory(
