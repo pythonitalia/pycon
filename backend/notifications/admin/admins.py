@@ -182,7 +182,7 @@ class SentEmailAdmin(admin.ModelAdmin):
         ] + super().get_urls()
 
     def get_view_on_site_url(self, obj) -> str | None:
-        if not obj:
+        if not obj or not obj.body:
             return None
 
         return reverse("admin:view-sent-email", args=(obj.id,))
