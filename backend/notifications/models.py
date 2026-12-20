@@ -417,8 +417,16 @@ class SentEmail(TimeStampedModel):
         self.message_id = message_id
         self.body = ""
         self.text_body = ""
+        self.placeholders = {}
         self.save(
-            update_fields=["status", "sent_at", "message_id", "body", "text_body"]
+            update_fields=[
+                "status",
+                "sent_at",
+                "message_id",
+                "body",
+                "text_body",
+                "placeholders",
+            ]
         )
 
     def mark_as_failed(self):

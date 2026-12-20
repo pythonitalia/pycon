@@ -28,6 +28,7 @@ def test_send_pending_email_task_sends_data_correctly():
         body="html body",
         text_body="text body",
         subject="subject",
+        placeholders={"user_name": "Marco"},
     )
 
     with time_machine.travel("2021-01-01 12:00Z", tick=False):
@@ -53,6 +54,7 @@ def test_send_pending_email_task_sends_data_correctly():
     assert pending_email_1.sent_at.isoformat() == "2021-01-01T12:00:00+00:00"
     assert pending_email_1.body == ""
     assert pending_email_1.text_body == ""
+    assert pending_email_1.placeholders == {}
 
 
 def test_send_pending_email_task_doesnt_double_send():
