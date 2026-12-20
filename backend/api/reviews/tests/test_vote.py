@@ -113,3 +113,39 @@ def test_vote_not_found(
 
     assert result["__typename"] == "NotFound"
     assert not models.UserReview.objects.exists()
+
+
+@pytest.mark.parametrize("status", ["draft", "completed"])
+@pytest.mark.parametrize(
+    "review_session,can_vote",
+    [("grants", False), ("proposals", True)],
+    indirect=["review_session"],
+)
+def test_vote_when_session_is_not_reviewing(
+    admin_graphql_api_client,
+    make_reviewer,
+    make_item,
+    review_session,
+    status,
+    can_vote,
+):
+    review_session.status = status
+    review_session.save()
+    item = make_item(review_session)
+    option = review_session.availablescoreoption_set.get()
+    admin_graphql_api_client.force_login(make_reviewer(review_session.conference))
+
+    response = admin_graphql_api_client.query(
+        MUTATION,
+        variables={
+            "input": {
+                "reviewSessionId": review_session.id,
+                "itemId": item.id,
+                "scoreOptionId": option.id,
+            }
+        },
+    )
+
+    errors = [error["message"] for error in response.get("errors", [])]
+    assert errors == ([] if can_vote else ["Voting is closed for this session"])
+    assert models.UserReview.objects.exists() is can_vote

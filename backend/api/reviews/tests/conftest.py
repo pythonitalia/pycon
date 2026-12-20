@@ -28,7 +28,9 @@ def make_reviewer():
 
 
 def _review_session(session_type):
-    review_session = ReviewSessionFactory(session_type=session_type)
+    review_session = ReviewSessionFactory(
+        session_type=session_type, status=models.ReviewSession.Status.REVIEWING
+    )
     AvailableScoreOptionFactory(review_session=review_session, numeric_value=1)
     return review_session
 

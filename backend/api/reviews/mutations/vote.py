@@ -3,7 +3,7 @@ from typing import Annotated
 import strawberry
 
 from api.context import Context
-from api.reviews.permissions import CanReviewSession
+from api.reviews.permissions import CanReviewSession, IsVotingOpen
 from api.reviews.types import ReviewGrant, ReviewProposal, get_review_item
 from api.types import NotFound
 from reviews import models
@@ -25,7 +25,7 @@ VoteResult = Annotated[
 ]
 
 
-@strawberry.field(permission_classes=[CanReviewSession])
+@strawberry.field(permission_classes=[CanReviewSession, IsVotingOpen])
 def vote(info: strawberry.Info[Context], input: VoteInput) -> VoteResult:
     review_session = models.ReviewSession.objects.get(id=input.review_session_id)
     user = info.context.request.user
