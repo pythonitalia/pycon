@@ -29,13 +29,14 @@ VoteResult = Annotated[
 def vote(info: strawberry.Info[Context], input: VoteInput) -> VoteResult:
     review_session = models.ReviewSession.objects.get(id=input.review_session_id)
     user = info.context.request.user
+    adapter = get_review_adapter(review_session)
     score_option = (
         review_session.availablescoreoption_set.filter(id=input.score_option_id).first()
         if input.score_option_id
         else None
     )
 
-    if not get_review_item(review_session, input.item_id, user) or (
+    if not adapter.get_item(review_session, input.item_id) or (
         input.score_option_id and not score_option
     ):
         return NotFound()
@@ -49,9 +50,7 @@ def vote(info: strawberry.Info[Context], input: VoteInput) -> VoteResult:
     models.UserReview.objects.update_or_create(
         user=user,
         review_session=review_session,
-        **get_review_adapter(review_session).get_user_review_create_values(
-            int(input.item_id)
-        ),
+        **adapter.get_user_review_create_values(int(input.item_id)),
         defaults=defaults,
     )
 
