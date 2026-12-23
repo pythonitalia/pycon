@@ -1,27 +1,26 @@
-import type { ApolloCache } from "@apollo/client";
 import { Callout, Flex, Heading, Spinner, Text } from "@radix-ui/themes";
-import { startTransition, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { MediaPartnershipStatus } from "../../types";
 import { useDjangoAdminEditor } from "../shared/django-admin-editor-modal/context";
 import { useCurrentConference } from "../utils/conference";
-import { useAddMediaPartnershipMutation } from "./add-media-partnership.generated";
 import { Column } from "./column";
 import { CommunitiesColumn } from "./communities-column";
 import type { BoardCommunity, Partnership } from "./drag-items";
+import { FilterBar } from "./filter-bar";
+import { useMediaPartnershipBoardSuspenseQuery } from "./media-partnership-board.generated";
 import {
-  FilterBar,
   communityMatches,
   partnershipMatches,
   useBoardFilters,
-} from "./filters";
-import {
-  MediaPartnershipBoardDocument,
-  type MediaPartnershipBoardFragmentFragment,
-  useMediaPartnershipBoardSuspenseQuery,
-} from "./media-partnership-board.generated";
-import { useMoveMediaPartnershipMutation } from "./move-media-partnership.generated";
-import { useSendMediaPartnerInvitationMutation } from "./send-media-partner-invitation.generated";
+} from "./use-board-filters";
+import { useBoardMutations } from "./use-board-mutations";
 
 export const Board = () => {
   const { conferenceId } = useCurrentConference();
@@ -34,56 +33,24 @@ export const Board = () => {
     data?.mediaPartnershipBoard,
   );
 
-  // The board has no id, so Apollo cannot merge a mutation result into the
-  // board query on its own.
-  const writeBoard = (
-    cache: ApolloCache<unknown>,
-    board: MediaPartnershipBoardFragmentFragment,
-  ) =>
-    cache.writeQuery({
-      query: MediaPartnershipBoardDocument,
-      variables: { conferenceId },
-      data: { mediaPartnershipBoard: board },
-    });
+  const mutations = useBoardMutations(conferenceId);
 
-  const [movePartnership, { loading: isMoving }] =
-    useMoveMediaPartnershipMutation({
-      update(cache, { data }) {
-        const result = data?.moveMediaPartnership;
-        if (result?.__typename === "MediaPartnershipBoard") {
-          writeBoard(cache, result);
-        }
-      },
-    });
-  const [addPartnership, { loading: isAdding }] =
-    useAddMediaPartnershipMutation({
-      update(cache, { data }) {
-        const result = data?.addMediaPartnership;
-        if (result?.__typename === "MediaPartnershipBoard") {
-          writeBoard(cache, result);
-        }
-      },
-    });
-  const [sendInvitation, { loading: isInviting }] =
-    useSendMediaPartnerInvitationMutation({
-      update(cache, { data }) {
-        const result = data?.sendMediaPartnerInvitation;
-        if (result?.__typename === "MediaPartnershipBoard") {
-          writeBoard(cache, result);
-        }
-      },
-    });
-  const isSaving = isMoving || isAdding || isInviting;
+  // A transition keeps the board and the error on screen: a plain refetch
+  // suspends and shows the full-page spinner.
+  const reload = useCallback(
+    () => startTransition(() => void refetch()),
+    [refetch],
+  );
 
   // A save in the admin editor changes the board behind Apollo's back.
   const { isOpen: isEditorOpen } = useDjangoAdminEditor();
   const wasEditorOpen = useRef(false);
   useEffect(() => {
     if (wasEditorOpen.current && !isEditorOpen) {
-      startTransition(() => void refetch());
+      reload();
     }
     wasEditorOpen.current = isEditorOpen;
-  }, [isEditorOpen, refetch]);
+  }, [isEditorOpen, reload]);
 
   if (error || !data?.mediaPartnershipBoard || !options) {
     return (
@@ -93,13 +60,9 @@ export const Board = () => {
     );
   }
 
-  // A transition keeps the board and the error on screen: a plain refetch
-  // suspends and shows the full-page spinner.
-  const reload = () => startTransition(() => void refetch());
-
-  // Runs one change at a time and returns the refusal message, if any.
+  // Runs one change at a time and shows its refusal, if any.
   const save = async (change: () => Promise<string | null>) => {
-    if (isSaving) {
+    if (mutations.isSaving) {
       return;
     }
 
@@ -120,42 +83,11 @@ export const Board = () => {
     partnership: Partnership,
     status: MediaPartnershipStatus,
     position: number,
-  ) =>
-    save(async () => {
-      const result = await movePartnership({
-        variables: {
-          input: { conferenceId, id: partnership.id, status, position },
-        },
-      });
-      const moved = result.data?.moveMediaPartnership;
-      return moved?.__typename === "MoveMediaPartnershipError"
-        ? moved.message
-        : null;
-    });
-
+  ) => save(() => mutations.move(partnership, status, position));
   const add = (community: BoardCommunity, position: number) =>
-    save(async () => {
-      const result = await addPartnership({
-        variables: {
-          input: { conferenceId, communityId: community.id, position },
-        },
-      });
-      const added = result.data?.addMediaPartnership;
-      return added?.__typename === "AddMediaPartnershipError"
-        ? added.message
-        : null;
-    });
-
+    save(() => mutations.add(community, position));
   const invite = (partnership: Partnership) =>
-    save(async () => {
-      const result = await sendInvitation({
-        variables: { input: { conferenceId, id: partnership.id } },
-      });
-      const sent = result.data?.sendMediaPartnerInvitation;
-      return sent?.__typename === "SendMediaPartnerInvitationError"
-        ? sent.message
-        : null;
-    });
+    save(() => mutations.invite(partnership));
 
   const board = data.mediaPartnershipBoard;
   const { statuses, partnerships, communities, canAddPartnerships } = board;
@@ -167,7 +99,7 @@ export const Board = () => {
     <Flex direction="column" gap="4">
       <Flex align="center" gap="3">
         <Heading size="6">Media partners</Heading>
-        {isSaving && <Spinner />}
+        {mutations.isSaving && <Spinner />}
       </Flex>
 
       <FilterBar
