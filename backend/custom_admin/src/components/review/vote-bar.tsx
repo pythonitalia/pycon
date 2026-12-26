@@ -1,3 +1,4 @@
+import { ApolloError } from "@apollo/client";
 import {
   Box,
   Button,
@@ -18,6 +19,8 @@ import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 
 const NO_VOTE = "no-vote";
+// Must match IsVotingOpen.message in backend/api/reviews/permissions.py.
+const VOTING_CLOSED = "Voting is closed for this session";
 
 type Props = {
   itemId: string;
@@ -77,8 +80,15 @@ export const VoteBar = ({
         return;
       }
       onVoted(`Saved ${labelOf(choice)} on “${itemTitle}”`);
-    } catch {
-      setError("Couldn't save your vote. Try again.");
+    } catch (e) {
+      setError(
+        e instanceof ApolloError &&
+          e.graphQLErrors.some(
+            (graphQLError) => graphQLError.message === VOTING_CLOSED,
+          )
+          ? "Voting is closed for this session."
+          : "Couldn't save your vote. Try again.",
+      );
     }
   };
 
