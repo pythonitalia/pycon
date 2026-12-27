@@ -116,7 +116,8 @@ def mark_speakers_to_receive_vouchers(modeladmin, request, queryset):
         if (
             first_co_speaker_id
             and not voucher_exists(existing_vouchers, first_co_speaker_id)
-            and first_co_speaker_id not in vouchers_to_create
+            and vouchers_to_create.get(first_co_speaker_id)
+            != ConferenceVoucher.VoucherType.SPEAKER
         ):
             voucher_type = (
                 ConferenceVoucher.VoucherType.CO_SPEAKER

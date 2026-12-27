@@ -222,3 +222,38 @@ def test_frontend_schedule_query_is_constant(
     ]
     assert len(items) == item_count
     assert all(item["speakers"][-1]["participant"]["photo"] for item in items)
+
+
+@pytest.mark.django_db
+def test_frontend_schedule_query_lists_each_linked_speaker_once(graphql_client):
+    conference = ConferenceFactory()
+    day = DayFactory(conference=conference, day=date(2026, 5, 29))
+    room = RoomFactory()
+    DayRoomThroughModel.objects.create(day=day, room=room)
+    submission = SubmissionFactory(conference=conference, status="accepted")
+    co_speaker = SubmissionCoSpeakerFactory(submission=submission).user
+    SubmissionCoSpeakerFactory(submission=submission, user=None)
+    schedule_item = ScheduleItemFactory(
+        conference=conference,
+        slot=SlotFactory(day=day, hour=time(9), duration=30),
+        submission=submission,
+        type="submission",
+        rooms=[room],
+        language="en",
+    )
+    ScheduleItemAdditionalSpeakerFactory(scheduleitem=schedule_item, user=co_speaker)
+    additional_speaker = ScheduleItemAdditionalSpeakerFactory(
+        scheduleitem=schedule_item
+    ).user
+
+    response = graphql_client.query(
+        SCHEDULE_QUERY,
+        variables={"code": conference.code, "language": "en"},
+    )
+
+    [item] = response["data"]["conference"]["days"][0]["slots"][0]["items"]
+    assert [speaker["id"] for speaker in item["speakers"]] == [
+        str(submission.speaker_id),
+        str(co_speaker.id),
+        str(additional_speaker.id),
+    ]

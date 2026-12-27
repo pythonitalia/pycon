@@ -6,7 +6,6 @@ from notifications.models import EmailTemplate, EmailTemplateIdentifier
 from strawberry.scalars import JSON
 
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db import transaction
 import math
 import re
@@ -132,12 +131,13 @@ class BaseSubmissionInput:
             )
             return
 
+        email_field = submission_models.SubmissionCoSpeaker._meta.get_field("email")
         seen_emails = set()
         for email in self.co_speaker_emails:
             normalized_email = email.strip().lower()
 
             try:
-                validate_email(normalized_email)
+                email_field.run_validators(normalized_email)
             except ValidationError:
                 errors.add_error("co_speaker_emails", f"{email}: Invalid email")
                 continue
@@ -373,6 +373,7 @@ def _set_co_speakers(
 @strawberry.type
 class SubmissionsMutations:
     @strawberry.mutation(permission_classes=[IsAuthenticated])
+    @transaction.atomic
     def update_submission(
         self, info: Info, input: UpdateSubmissionInput
     ) -> UpdateSubmissionOutput:
@@ -477,7 +478,7 @@ class SubmissionsMutations:
             },
         )
 
-        trigger_frontend_revalidate(conference, instance)
+        transaction.on_commit(lambda: trigger_frontend_revalidate(conference, instance))
 
         instance.__strawberry_definition__ = Submission.__strawberry_definition__
         return instance

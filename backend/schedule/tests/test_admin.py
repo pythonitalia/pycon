@@ -172,28 +172,36 @@ def test_mark_speakers_to_receive_vouchers_prefers_submission_co_speakers(
     }
 
 
-def test_speaker_voucher_is_kept_when_co_speaking_a_later_talk(rf, mocker):
+def test_speaker_voucher_wins_over_co_speaker_voucher(rf, mocker):
     mocker.patch(
         "conferences.models.conference_voucher.get_random_string",
-        side_effect=["CODE1", "CODE2"],
+        side_effect=["CODE1", "CODE2", "CODE3"],
     )
     mocker.patch("schedule.admin.messages")
 
     conference = ConferenceFactory(pretix_conference_voucher_quota_id=123)
     speaker = UserFactory()
     later_speaker = UserFactory()
+    co_speaker = UserFactory()
 
-    ScheduleItemFactory(
+    schedule_item = ScheduleItemFactory(
         type=ScheduleItem.TYPES.talk,
         conference=conference,
         submission=SubmissionFactory(conference=conference, speaker=speaker),
     )
+    SubmissionCoSpeakerFactory(submission=schedule_item.submission, user=co_speaker)
     later_schedule_item = ScheduleItemFactory(
         type=ScheduleItem.TYPES.talk,
         conference=conference,
         submission=SubmissionFactory(conference=conference, speaker=later_speaker),
     )
     SubmissionCoSpeakerFactory(submission=later_schedule_item.submission, user=speaker)
+    ScheduleItemAdditionalSpeakerFactory(
+        scheduleitem=ScheduleItemFactory(
+            type=ScheduleItem.TYPES.talk, conference=conference, submission=None
+        ),
+        user=co_speaker,
+    )
 
     mark_speakers_to_receive_vouchers(
         None,
@@ -204,6 +212,7 @@ def test_speaker_voucher_is_kept_when_co_speaking_a_later_talk(rf, mocker):
     assert dict(ConferenceVoucher.objects.values_list("user_id", "voucher_type")) == {
         speaker.id: ConferenceVoucher.VoucherType.SPEAKER,
         later_speaker.id: ConferenceVoucher.VoucherType.SPEAKER,
+        co_speaker.id: ConferenceVoucher.VoucherType.SPEAKER,
     }
 
 

@@ -88,8 +88,8 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
             </HorizontalStack>
           ))}
 
-          {errors.map((error) => (
-            <Text key={error} size="label3" color="red">
+          {errors.map((error, index) => (
+            <Text key={index} size="label3" color="red">
               {error}
             </Text>
           ))}

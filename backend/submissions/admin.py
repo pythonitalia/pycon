@@ -218,8 +218,14 @@ class ProposalMaterialInline(admin.TabularInline):
     autocomplete_fields = ("file",)
 
 
+class SubmissionCoSpeakerForm(forms.ModelForm):
+    def clean_email(self):
+        return self.cleaned_data["email"].lower()
+
+
 class SubmissionCoSpeakerInline(admin.TabularInline):
     model = SubmissionCoSpeaker
+    form = SubmissionCoSpeakerForm
     extra = 0
     autocomplete_fields = ("user",)
 

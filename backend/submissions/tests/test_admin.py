@@ -1,15 +1,17 @@
 from unittest.mock import call
+from django.contrib.admin.sites import AdminSite
 from conferences.tests.factories import ConferenceFactory
 from notifications.tests.factories import EmailTemplateFactory
 from notifications.models import EmailTemplateIdentifier, SentEmail
 import pytest
 from submissions.admin import (
+    SubmissionCoSpeakerInline,
     apply_and_notify_status_change,
     send_proposal_in_waiting_list_email_action,
     send_proposal_rejected_email_action,
 )
 from submissions.models import Submission
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -155,3 +157,35 @@ def test_apply_and_notify_status_change(rf, mocker):
             "speaker_name": "John",
         },
     ).exists()
+
+
+@pytest.mark.parametrize(
+    ("new_email", "is_valid"),
+    [("Co-Speaker@Example.org", False), ("other@example.org", True)],
+)
+def test_co_speaker_inline_compares_emails_ignoring_case(
+    rf, admin_superuser, new_email, is_valid
+):
+    co_speaker = SubmissionCoSpeakerFactory(user=None, email="co-speaker@example.org")
+    submission = co_speaker.submission
+    request = rf.post("/")
+    request.user = admin_superuser
+    formset_class = SubmissionCoSpeakerInline(Submission, AdminSite()).get_formset(
+        request, submission
+    )
+    prefix = formset_class.get_default_prefix()
+
+    formset = formset_class(
+        data={
+            f"{prefix}-TOTAL_FORMS": "2",
+            f"{prefix}-INITIAL_FORMS": "1",
+            f"{prefix}-0-id": co_speaker.id,
+            f"{prefix}-0-submission": submission.id,
+            f"{prefix}-0-email": co_speaker.email,
+            f"{prefix}-1-submission": submission.id,
+            f"{prefix}-1-email": new_email,
+        },
+        instance=submission,
+    )
+
+    assert formset.is_valid() is is_valid

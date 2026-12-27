@@ -167,6 +167,7 @@ def test_frontend_public_participant_query(
         speaker=participant.user,
         status=Submission.STATUS.accepted,
     )
+    SubmissionCoSpeakerFactory.create_batch(2, submission=proposals[0])
     co_spoken_proposal = SubmissionCoSpeakerFactory(
         submission__conference=participant.conference,
         submission__status=Submission.STATUS.accepted,
