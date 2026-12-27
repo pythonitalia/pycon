@@ -1,5 +1,6 @@
 import { Box, Separator, Text } from "@radix-ui/themes";
 import { Disclosure } from "./disclosure";
+import { isEmpty } from "./facts";
 import { SectionLabel } from "./section";
 
 type Props = {
@@ -8,6 +9,10 @@ type Props = {
 } & ({ html: string | null } | { text: string | null });
 
 export const TextSection = ({ label, collapsed = false, ...body }: Props) => {
+  if (isEmpty("html" in body ? body.html : body.text)) {
+    return null;
+  }
+
   const content =
     "html" in body ? (
       <Text

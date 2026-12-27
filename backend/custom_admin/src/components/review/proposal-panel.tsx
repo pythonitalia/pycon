@@ -65,13 +65,11 @@ export const ProposalPanel = ({ item: proposal, scoreOptions }: Props) => {
               showTitle={code !== firstLanguage}
             />
           ))}
-          {proposal.notes && (
-            <TextSection
-              label="Notes from the author"
-              text={proposal.notes}
-              collapsed
-            />
-          )}
+          <TextSection
+            label="Notes from the author"
+            text={proposal.notes}
+            collapsed
+          />
         </>
       }
       side={

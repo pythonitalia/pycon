@@ -1,5 +1,5 @@
 import { Separator } from "@radix-ui/themes";
-import { FactList, FactsCard, isEmpty, yesNo } from "./facts";
+import { FactList, FactsCard, yesNo } from "./facts";
 import { ItemHeader, ItemLayout } from "./item-layout";
 import { PersonCard } from "./person-card";
 import { RelatedList } from "./related-list";
@@ -15,7 +15,7 @@ export const GrantPanel = ({ item: grant }: Props) => {
     ["Have you been to other events?", grant.beenToOtherEvents],
     ["Community contribution", grant.communityContribution],
     ...grant.formAnswers.map((answer) => [answer.label, answer.value]),
-  ].filter(([, value]) => !isEmpty(value));
+  ];
 
   return (
     <ItemLayout
@@ -35,9 +35,7 @@ export const GrantPanel = ({ item: grant }: Props) => {
           {answers.map(([label, value]) => (
             <TextSection key={label} label={label} text={value} />
           ))}
-          {grant.notes && (
-            <TextSection label="Notes" text={grant.notes} collapsed />
-          )}
+          <TextSection label="Notes" text={grant.notes} collapsed />
         </>
       }
       side={

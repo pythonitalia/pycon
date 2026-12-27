@@ -14,7 +14,7 @@ import {
   type ReviewItemFieldsFragment,
   useVoteMutation,
 } from "./review.generated";
-import { NO_VOTE_LABEL, scoreColor } from "./scores";
+import { NO_VOTE_LABEL, scoreColor, scoreLabel } from "./scores";
 import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 
@@ -56,7 +56,7 @@ export const VoteBar = ({
   const [vote, { loading }] = useVoteMutation();
   const labelOf = (id: string | null) =>
     id === NO_VOTE
-      ? "No vote"
+      ? NO_VOTE_LABEL
       : scoreOptions.find((option) => option.id === id)?.label;
   const savedLabel = myVote ? labelOf(myVote.scoreOptionId ?? NO_VOTE) : null;
 
@@ -100,7 +100,7 @@ export const VoteBar = ({
                 picked={option.id === choice}
                 onClick={() => setChoice(option.id)}
               >
-                {option.label} ({option.numericValue})
+                {scoreLabel(option.label, option.numericValue)}
               </ChoiceButton>
             ))}
             <ChoiceButton

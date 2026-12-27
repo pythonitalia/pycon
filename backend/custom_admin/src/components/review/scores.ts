@@ -8,3 +8,6 @@ export const scoreColor = (index: number, total: number) =>
   ];
 
 export const NO_VOTE_LABEL = "⊘ No vote";
+
+export const scoreLabel = (label: string | null, value: number | null) =>
+  label === null ? NO_VOTE_LABEL : `${label} (${value})`;

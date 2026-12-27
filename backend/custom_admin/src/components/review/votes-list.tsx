@@ -1,7 +1,7 @@
 import { Badge, Flex, Heading, Separator, Text } from "@radix-ui/themes";
 import { CollapsibleCard } from "./collapsible-card";
 import type { ReviewItemFieldsFragment } from "./review.generated";
-import { NO_VOTE_LABEL, scoreColor } from "./scores";
+import { scoreColor, scoreLabel } from "./scores";
 import { SectionLabel } from "./section";
 import type { ReviewProposalItem, ScoreOption } from "./types";
 
@@ -54,9 +54,7 @@ export const VotesList = ({ votes, scoreOptions, rankings }: Props) => (
                   : scoreColor(optionIndex, scoreOptions.length)
               }
             >
-              {vote.scoreLabel === null
-                ? NO_VOTE_LABEL
-                : `${vote.scoreLabel} (${vote.scoreValue})`}
+              {scoreLabel(vote.scoreLabel, vote.scoreValue)}
             </Badge>
           </Flex>
           {vote.comment && (
