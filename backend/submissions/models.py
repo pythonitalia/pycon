@@ -206,6 +206,14 @@ class Submission(TimeStampedModel):
     def current_or_pending_status(self):
         return self.pending_status or self.status
 
+    @property
+    def co_speaker_user_ids(self) -> list[int]:
+        return [
+            co_speaker.user_id
+            for co_speaker in self.co_speakers.all()
+            if co_speaker.user_id
+        ]
+
     def __str__(self):
         return (
             f"{self.title} at Conference {self.conference.name} "

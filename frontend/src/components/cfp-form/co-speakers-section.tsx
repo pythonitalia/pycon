@@ -31,6 +31,18 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
   const setCoSpeakerEmails = (emails: string[]) =>
     formState.setField("coSpeakerEmails", emails);
 
+  const updateEmail = (index: number, value: string) =>
+    setCoSpeakerEmails(
+      coSpeakerEmails.map((email, emailIndex) =>
+        emailIndex === index ? value : email,
+      ),
+    );
+
+  const removeEmail = (index: number) =>
+    setCoSpeakerEmails(
+      coSpeakerEmails.filter((_, emailIndex) => emailIndex !== index),
+    );
+
   return (
     <MultiplePartsCard>
       <CardPart contentAlign="left">
@@ -57,13 +69,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
                   placeholder={emailPlaceholder}
                   maxLength={254}
                   value={email}
-                  onChange={(e) =>
-                    setCoSpeakerEmails(
-                      coSpeakerEmails.map((current, currentIndex) =>
-                        currentIndex === index ? e.target.value : current,
-                      ),
-                    )
-                  }
+                  onChange={(e) => updateEmail(index, e.target.value)}
                 />
               </div>
               <div>
@@ -73,11 +79,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
                   background="red"
                   onClick={(e) => {
                     e.preventDefault();
-                    setCoSpeakerEmails(
-                      coSpeakerEmails.filter(
-                        (_, currentIndex) => currentIndex !== index,
-                      ),
-                    );
+                    removeEmail(index);
                   }}
                 >
                   <FormattedMessage id="cfp.coSpeakers.remove" />
@@ -98,10 +100,6 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
               disabled={coSpeakerEmails.length >= MAX_CO_SPEAKERS}
               onClick={(e) => {
                 e.preventDefault();
-                if (coSpeakerEmails.length >= MAX_CO_SPEAKERS) {
-                  return;
-                }
-
                 setCoSpeakerEmails([...coSpeakerEmails, ""]);
               }}
             >

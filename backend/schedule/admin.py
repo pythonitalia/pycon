@@ -104,13 +104,10 @@ def mark_speakers_to_receive_vouchers(modeladmin, request, queryset):
                 vouchers_to_create[speaker_id] = ConferenceVoucher.VoucherType.SPEAKER
                 created_codes = created_codes + 1
 
-        co_speaker_ids = [
-            co_speaker.user_id
-            for co_speaker in (
-                schedule_item.submission.co_speakers.all() if has_main_speaker else []
-            )
-            if co_speaker.user_id
-        ] + [
+        co_speaker_ids = (
+            schedule_item.submission.co_speaker_user_ids if has_main_speaker else []
+        )
+        co_speaker_ids += [
             additional_speaker.user_id
             for additional_speaker in schedule_item.additional_speakers_sorted
         ]
@@ -490,11 +487,7 @@ class ScheduleItemAdmin(ConferencePermissionMixin, admin.ModelAdmin):
 
                 if schedule_item.submission_id:
                     speaker_ids.append(schedule_item.submission.speaker_id)
-                    speaker_ids.extend(
-                        co_speaker.user_id
-                        for co_speaker in schedule_item.submission.co_speakers.all()
-                        if co_speaker.user_id
-                    )
+                    speaker_ids.extend(schedule_item.submission.co_speaker_user_ids)
 
                 speaker_ids.extend(
                     additional_speaker.user_id

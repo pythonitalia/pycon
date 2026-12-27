@@ -37,9 +37,7 @@ class CanSeeSubmissionRestrictedFields(BasePermission):
         if user.is_staff or source.speaker_id == user.id:
             return True
 
-        if any(
-            co_speaker.user_id == user.id for co_speaker in source.co_speakers.all()
-        ):
+        if user.id in source.co_speaker_user_ids:
             return True
 
         if conference.is_voting_closed:
