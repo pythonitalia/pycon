@@ -20,8 +20,6 @@ import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 
 const NO_VOTE = "no-vote";
-// Must match IsVotingOpen.message in backend/api/reviews/permissions.py.
-const VOTING_CLOSED = "Voting is closed for this session";
 
 type Props = {
   itemId: string;
@@ -80,16 +78,13 @@ export const VoteBar = ({
         setError(`This ${kind.noun} or score option no longer exists.`);
         return;
       }
+      if (data?.vote.__typename === "VotingClosed") {
+        setError("Voting is closed for this session.");
+        return;
+      }
       onVoted(`Saved ${labelOf(choice)} on “${itemTitle}”`);
-    } catch (e) {
-      setError(
-        e instanceof ApolloError &&
-          e.graphQLErrors.some(
-            (graphQLError) => graphQLError.message === VOTING_CLOSED,
-          )
-          ? "Voting is closed for this session."
-          : "Couldn't save your vote. Try again.",
-      );
+    } catch {
+      setError("Couldn't save your vote. Try again.");
     }
   };
 

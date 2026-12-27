@@ -162,5 +162,8 @@ mutation Vote($input: VoteInput!) {
     ... on NotFound {
       message
     }
+    ... on VotingClosed {
+      message
+    }
   }
 }

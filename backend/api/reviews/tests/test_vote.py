@@ -10,6 +10,8 @@ MUTATION = """mutation($input: VoteInput!) {
     vote(input: $input) {
         __typename
         ... on ReviewItem { myVote { scoreOptionId comment privateComment } }
+        ... on NotFound { message }
+        ... on VotingClosed { message }
     }
 }"""
 
@@ -135,17 +137,11 @@ def test_vote_when_session_is_not_reviewing(
     option = review_session.availablescoreoption_set.get()
     admin_graphql_api_client.force_login(make_reviewer(review_session.conference))
 
-    response = admin_graphql_api_client.query(
-        MUTATION,
-        variables={
-            "input": {
-                "reviewSessionId": review_session.id,
-                "itemId": item.id,
-                "scoreOptionId": option.id,
-            }
-        },
-    )
+    result = _vote(admin_graphql_api_client, review_session, item, option)
 
-    errors = [error["message"] for error in response.get("errors", [])]
-    assert errors == ([] if can_vote else ["Voting is closed for this session"])
+    if can_vote:
+        assert result["__typename"] != "VotingClosed"
+    else:
+        assert result["__typename"] == "VotingClosed"
+        assert result["message"] == "Voting is closed for this session"
     assert models.UserReview.objects.exists() is can_vote
