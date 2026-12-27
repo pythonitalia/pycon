@@ -8,11 +8,8 @@ export const readUrlState = () => ({
   seen: readList("seen"),
 });
 
-const itemUrl = (startUrl: string, itemId: string) =>
+export const itemUrl = (startUrl: string, itemId: string) =>
   startUrl.replace(/start\/$/, `${itemId}/`);
-
-export const itemUrlKeepingState = (startUrl: string, itemId: string) =>
-  itemUrl(startUrl, itemId) + window.location.search;
 
 export const writeUrlState = ({
   startUrl,

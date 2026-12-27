@@ -4,7 +4,7 @@ import { FactList } from "./facts";
 import { PersonCard } from "./person-card";
 import { RelatedList } from "./related-list";
 import type { ReviewProposalItem } from "./types";
-import { itemUrlKeepingState } from "./url-state";
+import { itemUrl } from "./url-state";
 import { useReviewArgs } from "./use-review-args";
 
 type Props = { speaker: ReviewProposalItem["speaker"] };
@@ -52,7 +52,8 @@ export const SpeakerCard = ({ speaker }: Props) => {
         items={speaker.otherProposals.map((other) => ({
           key: other.id,
           title: other.title,
-          href: itemUrlKeepingState(startUrl, other.id),
+          href: itemUrl(startUrl, other.id),
+          newTab: true,
         }))}
         empty="No other proposals."
       />
