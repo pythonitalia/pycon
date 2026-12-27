@@ -1,4 +1,3 @@
-import { ApolloError } from "@apollo/client";
 import {
   Box,
   Button,
@@ -147,8 +146,8 @@ export const VoteBar = ({
             </Button>
           </Flex>
         </Flex>
-        <Flex gap="3" align="center" justify="between">
-          <Flex gap="3" align="center" flexGrow="1" minWidth="0">
+        <Flex gap="3" align="center" justify="between" wrap="wrap">
+          <Flex gap="3" align="center" flexGrow="1" wrap="wrap">
             <CommentBox
               placeholder={kind.commentPlaceholder}
               value={comment}
@@ -222,7 +221,7 @@ const CommentBox = ({
   value: string;
   onChange: (value: string) => void;
 }) => (
-  <Box flexGrow="1" maxWidth={COMMENT_BOX_MAX_WIDTH}>
+  <Box flexGrow="1" minWidth="200px" maxWidth={COMMENT_BOX_MAX_WIDTH}>
     <TextArea
       rows={1}
       placeholder={placeholder}

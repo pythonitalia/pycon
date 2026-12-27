@@ -1,4 +1,4 @@
-import { useApolloClient } from "@apollo/client";
+import { type ApolloClient, useApolloClient } from "@apollo/client";
 import {
   Box,
   Button,
@@ -48,6 +48,7 @@ const ReviewScreenContent = () => {
     position,
     currentId,
     loadingNext,
+    revisiting,
     canGoBack,
     goForward,
     goBack,
@@ -60,7 +61,6 @@ const ReviewScreenContent = () => {
 
   useUrlStateSync({
     startUrl,
-    itemId,
     currentId,
     excludeTags,
     history,
@@ -108,24 +108,38 @@ const ReviewScreenContent = () => {
         )}
       {loadingNext && <Loading />}
       {!loadingNext && currentId && (
-        <Suspense key={currentId} fallback={<Loading />}>
-          <ItemReview
-            key={currentId}
-            itemId={currentId}
-            kind={kind}
-            scoreOptions={reviewSession.scoreOptions}
-            canGoBack={canGoBack}
-            onVoted={onVoted}
-            onSkip={goForward}
-            onBack={goBack}
-          />
-        </Suspense>
+        <>
+          {revisiting && (
+            <Callout.Root color="blue">
+              <Callout.Text>
+                No new {kind.noun}s left. This is one you skipped.
+              </Callout.Text>
+            </Callout.Root>
+          )}
+          <Suspense key={currentId} fallback={<Loading />}>
+            <ItemReview
+              key={currentId}
+              itemId={currentId}
+              kind={kind}
+              scoreOptions={reviewSession.scoreOptions}
+              canGoBack={canGoBack}
+              onVoted={onVoted}
+              onSkip={goForward}
+              onBack={goBack}
+            />
+          </Suspense>
+        </>
       )}
       {!loadingNext && !currentId && (
         <Flex direction="column" gap="3" align="start">
           <Text size="4" weight="bold">
             You've reviewed everything
           </Text>
+          {excludeTags.length > 0 && (
+            <Text size="2" color="gray">
+              This doesn't count {kind.noun}s with the tags you hide.
+            </Text>
+          )}
           <Flex gap="4">
             {history.length > 0 && (
               <Button variant="soft" color="gray" onClick={goBack}>
@@ -175,24 +189,28 @@ function useReviewHistory({
   );
   const [position, setPosition] = useState(itemId ? initialSeen.length : 0);
   const [loadingNext, setLoadingNext] = useState(!itemId);
+  const [revisiting, setRevisiting] = useState(false);
 
   const currentId = history[position] ?? null;
 
   const fetchNext = useCallback(
     async (seen: string[]) => {
       setLoadingNext(true);
-      const { data } = await client.query<
-        NextItemToReviewQuery,
-        NextItemToReviewQueryVariables
-      >({
-        query: NextItemToReviewDocument,
-        variables: { reviewSessionId, excludeTags, seen },
-        fetchPolicy: "network-only",
-      });
-      const nextId = data.nextItemToReview;
-      const newHistory = nextId ? [...seen, nextId] : seen;
+      const queryNext = (ignored: string[]) =>
+        queryNextItemId(client, {
+          reviewSessionId,
+          excludeTags,
+          seen: ignored,
+        });
+      const newId = await queryNext(seen);
+      const skippedId = !newId && seen.length > 0 ? await queryNext([]) : null;
+      const nextId = newId ?? skippedId;
+      const newHistory = nextId
+        ? [...seen.filter((id) => id !== nextId), nextId]
+        : seen;
       setHistory(newHistory);
       setPosition(nextId ? newHistory.length - 1 : newHistory.length);
+      setRevisiting(skippedId !== null);
       setLoadingNext(false);
     },
     [client, reviewSessionId, excludeTags],
@@ -208,25 +226,40 @@ function useReviewHistory({
     fetchNext(history.slice(0, position + 1));
   }, [position, history, fetchNext]);
 
-  const goBack = useCallback(
-    () => setPosition(Math.max(position - 1, 0)),
-    [position],
-  );
+  const goBack = useCallback(() => {
+    setRevisiting(false);
+    setPosition(Math.max(position - 1, 0));
+  }, [position]);
 
   return {
     history,
     position,
     currentId,
     loadingNext,
+    revisiting,
     canGoBack: position > 0,
     goForward,
     goBack,
   };
 }
 
+async function queryNextItemId(
+  client: ApolloClient<object>,
+  variables: NextItemToReviewQueryVariables,
+) {
+  const { data } = await client.query<
+    NextItemToReviewQuery,
+    NextItemToReviewQueryVariables
+  >({
+    query: NextItemToReviewDocument,
+    variables,
+    fetchPolicy: "network-only",
+  });
+  return data.nextItemToReview;
+}
+
 function useUrlStateSync({
   startUrl,
-  itemId,
   currentId,
   excludeTags,
   history,
@@ -234,7 +267,6 @@ function useUrlStateSync({
   loadingNext,
 }: {
   startUrl: string;
-  itemId: string | null;
   currentId: string | null;
   excludeTags: string[];
   history: string[];
@@ -242,13 +274,17 @@ function useUrlStateSync({
   loadingNext: boolean;
 }) {
   useEffect(() => {
+    // History still holds the previous item until the next one arrives.
+    if (loadingNext) {
+      return;
+    }
     writeUrlState({
       startUrl,
-      itemId: loadingNext ? itemId : currentId,
+      itemId: currentId,
       excludeTags,
       seen: history.slice(0, position),
     });
-  }, [startUrl, itemId, currentId, excludeTags, history, position, loadingNext]);
+  }, [startUrl, currentId, excludeTags, history, position, loadingNext]);
 }
 
 const Loading = () => (
