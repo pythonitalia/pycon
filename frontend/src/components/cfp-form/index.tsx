@@ -1,4 +1,4 @@
-import type { ApolloError } from "@apollo/client";
+import type { ApolloCache, ApolloError } from "@apollo/client";
 import {
   Button,
   Checkbox,
@@ -16,6 +16,8 @@ import { useFormState } from "react-use-form-state";
 import { useCurrentLanguage } from "~/locale/context";
 import {
   type MultiLingualInput as MultiLingualInputType,
+  ParticipantDataDocument,
+  type ParticipantDataQuery,
   type SendSubmissionMutation,
   type UpdateSubmissionMutation,
   useCfpFormQuery,
@@ -132,6 +134,35 @@ const filterOutInactiveLanguages = (
     newDict[key] = value;
     return newDict;
   }, {});
+};
+
+export const updateParticipantAvailabilitiesCache = (
+  cache: ApolloCache<unknown>,
+  conference: string,
+  speakerAvailabilities: SpeakerAvailabilities,
+) => {
+  const participantQuery = cache.readQuery<ParticipantDataQuery>({
+    query: ParticipantDataDocument,
+    variables: { conference },
+  });
+
+  if (!participantQuery?.me?.participant) {
+    return;
+  }
+
+  cache.writeQuery<ParticipantDataQuery>({
+    query: ParticipantDataDocument,
+    variables: { conference },
+    data: {
+      me: {
+        ...participantQuery.me,
+        participant: {
+          ...participantQuery.me.participant,
+          speakerAvailabilities,
+        },
+      },
+    },
+  });
 };
 
 export const CfpForm = ({

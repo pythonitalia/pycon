@@ -11,12 +11,11 @@ import {
   CfpForm,
   type CfpFormFields,
   type SubmissionStructure,
+  updateParticipantAvailabilitiesCache,
 } from "~/components/cfp-form";
 import { prefetchSharedQueries } from "~/helpers/prefetch";
 import { useCurrentLanguage } from "~/locale/context";
 import {
-  ParticipantDataDocument,
-  type ParticipantDataQuery,
   queryCfpForm,
   queryGetSubmission,
   queryIsCfpOpen,
@@ -50,26 +49,11 @@ export const EditSubmissionPage = () => {
           return;
         }
 
-        const participantQuery = cache.readQuery<ParticipantDataQuery>({
-          query: ParticipantDataDocument,
-          variables: { conference: code },
-        });
-
-        if (participantQuery?.me?.participant) {
-          cache.writeQuery<ParticipantDataQuery>({
-            query: ParticipantDataDocument,
-            variables: { conference: code },
-            data: {
-              me: {
-                ...participantQuery.me,
-                participant: {
-                  ...participantQuery.me.participant,
-                  speakerAvailabilities: input.speakerAvailabilities,
-                },
-              },
-            },
-          });
-        }
+        updateParticipantAvailabilitiesCache(
+          cache,
+          code,
+          input.speakerAvailabilities,
+        );
       },
       variables: {
         input: {

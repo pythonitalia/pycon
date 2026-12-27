@@ -2,11 +2,13 @@ import React from "react";
 
 import { useRouter } from "next/router";
 
-import { CfpForm, type CfpFormFields } from "~/components/cfp-form";
+import {
+  CfpForm,
+  type CfpFormFields,
+  updateParticipantAvailabilitiesCache,
+} from "~/components/cfp-form";
 import { useCurrentLanguage } from "~/locale/context";
 import {
-  ParticipantDataDocument,
-  type ParticipantDataQuery,
   type SendSubmissionMutation,
   readMeSubmissionsQueryCache,
   useSendSubmissionMutation,
@@ -56,26 +58,11 @@ export const CfpSendSubmission = () => {
           });
         }
 
-        const participantQuery = cache.readQuery<ParticipantDataQuery>({
-          query: ParticipantDataDocument,
-          variables: { conference: code },
-        });
-
-        if (participantQuery?.me?.participant) {
-          cache.writeQuery<ParticipantDataQuery>({
-            query: ParticipantDataDocument,
-            variables: { conference: code },
-            data: {
-              me: {
-                ...participantQuery.me,
-                participant: {
-                  ...participantQuery.me.participant,
-                  speakerAvailabilities: input.speakerAvailabilities,
-                },
-              },
-            },
-          });
-        }
+        updateParticipantAvailabilitiesCache(
+          cache,
+          code,
+          input.speakerAvailabilities,
+        );
       },
       variables: {
         input: {

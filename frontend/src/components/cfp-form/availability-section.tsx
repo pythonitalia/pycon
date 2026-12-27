@@ -12,22 +12,26 @@ import { useCurrentLanguage } from "~/locale/context";
 import type { CfpFormQuery } from "~/types";
 
 export type AvailabilityChoice = "available" | "preferred" | "unavailable";
-export type SpeakerAvailabilities = Record<string, string>;
+export type SelectedAvailability = Exclude<AvailabilityChoice, "available">;
+export type SpeakerAvailabilities = Record<string, SelectedAvailability>;
+type RawSpeakerAvailabilities =
+  | Record<string, string | null | undefined>
+  | null
+  | undefined;
 
 const CHOICES: AvailabilityChoice[] = ["available", "preferred", "unavailable"];
 const RANGES = ["am", "pm"] as const;
 
-export const getAvailabilityDays = (start: string, end: string) => {
+const getAvailabilityDays = (start: string, end: string) => {
   const parsedStart = addDays(parseISO(start), 1);
   const parsedEnd = parseISO(end);
   return eachDayOfInterval({ start: parsedStart, end: parsedEnd });
 };
 
 export const getAvailabilitySlotKeys = (start: string, end: string) => {
-  const days = getAvailabilityDays(start, end);
   const keys = new Set<string>();
 
-  for (const day of days) {
+  for (const day of getAvailabilityDays(start, end)) {
     const formattedDay = format(day, "yyyy-MM-dd");
     for (const hour of RANGES) {
       keys.add(`${formattedDay}@${hour}`);
@@ -38,24 +42,29 @@ export const getAvailabilitySlotKeys = (start: string, end: string) => {
 };
 
 export const normalizeSpeakerAvailabilities = (
-  availabilities: Record<string, string | null | undefined> | null | undefined,
+  availabilities: RawSpeakerAvailabilities,
   validKeys?: Set<string>,
 ): SpeakerAvailabilities => {
+  const normalized: SpeakerAvailabilities = {};
+
   if (!availabilities || typeof availabilities !== "object") {
-    return {};
+    return normalized;
   }
 
-  return Object.fromEntries(
-    Object.entries(availabilities).filter(
-      ([date, choice]) =>
-        (choice === "preferred" || choice === "unavailable") &&
-        (!validKeys || validKeys.has(date)),
-    ),
-  ) as SpeakerAvailabilities;
+  for (const [date, choice] of Object.entries(availabilities)) {
+    if (
+      (choice === "preferred" || choice === "unavailable") &&
+      (!validKeys || validKeys.has(date))
+    ) {
+      normalized[date] = choice;
+    }
+  }
+
+  return normalized;
 };
 
 export const updateSpeakerAvailability = (
-  availabilities: Record<string, string | null | undefined> | null | undefined,
+  availabilities: RawSpeakerAvailabilities,
   date: string,
   choice: AvailabilityChoice,
 ): SpeakerAvailabilities => {
@@ -142,8 +151,8 @@ export const AvailabilitySection = ({
               </div>
               {daysBetween.map((day) => {
                 const availabilityDate = `${format(day, "yyyy-MM-dd")}@${hour}`;
-                const currentChoice =
-                  speakerAvailabilities?.[availabilityDate] || "available";
+                const currentChoice: AvailabilityChoice =
+                  speakerAvailabilities?.[availabilityDate] ?? "available";
 
                 return (
                   <div
@@ -152,11 +161,7 @@ export const AvailabilitySection = ({
                     onClick={(_) => {
                       const nextChoice =
                         CHOICES[
-                          (CHOICES.indexOf(
-                            currentChoice as AvailabilityChoice,
-                          ) +
-                            1) %
-                            CHOICES.length
+                          (CHOICES.indexOf(currentChoice) + 1) % CHOICES.length
                         ];
                       onChangeAvailability(availabilityDate, nextChoice);
                     }}
