@@ -15,6 +15,7 @@ from languages.models import Language
 from users.tests.factories import UserFactory
 from submissions.models import (
     Submission,
+    SubmissionCoSpeaker,
     SubmissionComment,
     SubmissionTag,
     SubmissionType,
@@ -145,3 +146,14 @@ class ProposalMaterialFactory(DjangoModelFactory):
         model = ProposalMaterial
 
     proposal = factory.SubFactory(SubmissionFactory)
+
+
+class SubmissionCoSpeakerFactory(DjangoModelFactory):
+    class Meta:
+        model = SubmissionCoSpeaker
+
+    submission = factory.SubFactory(SubmissionFactory)
+    user = factory.SubFactory(UserFactory)
+    email = factory.LazyAttribute(
+        lambda o: o.user.email.lower() if o.user else "pending@example.org"
+    )

@@ -1,5 +1,6 @@
-from submissions.models import Submission
+from submissions.models import Submission, SubmissionCoSpeaker
 from submissions.tests.factories import SubmissionFactory
+from users.tests.factories import UserFactory
 from pytest import mark
 
 from i18n.strings import LazyI18nString
@@ -56,4 +57,17 @@ def test_pending_status_not_automatically_synced():
     submission.refresh_from_db()
 
     assert submission.status == Submission.STATUS.rejected
-    assert submission.pending_status == Submission.STATUS.accepted  # Should remain unchanged
+    assert (
+        submission.pending_status == Submission.STATUS.accepted
+    )  # Should remain unchanged
+
+
+def test_co_speaker_email_is_lowercased_and_linked_to_existing_account():
+    user = UserFactory(email="co-speaker@example.org")
+
+    co_speaker = SubmissionCoSpeaker.objects.create(
+        submission=SubmissionFactory(), email=" Co-Speaker@Example.org "
+    )
+
+    assert co_speaker.email == "co-speaker@example.org"
+    assert co_speaker.user == user

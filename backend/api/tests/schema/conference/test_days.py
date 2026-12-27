@@ -293,7 +293,7 @@ def test_schedule_capacity_query_is_constant(
     ScheduleItemAttendeeFactory(schedule_item=items[0], user=user)
     graphql_client.force_login(user)
 
-    expected_queries = 12 if item_source == "keynote" else 10
+    expected_queries = 12 if item_source == "keynote" else 11
     with django_assert_num_queries(expected_queries):
         resp = graphql_client.query(
             """

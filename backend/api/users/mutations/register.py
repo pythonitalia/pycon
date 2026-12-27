@@ -9,6 +9,7 @@ from django.core.validators import validate_email
 from api.context import Info
 from api.types import BaseErrorType
 from api.users.types import User
+from submissions import models as submission_models
 from users import models
 
 
@@ -82,6 +83,7 @@ def register(info: Info, input: RegisterInput) -> RegisterResult:
         password=input.password,
         full_name=input.fullname,
     )
+    submission_models.SubmissionCoSpeaker.objects.link_pending_to_user(user)
     user = authenticate(email=user_email, password=input.password)
     if not user:
         raise RuntimeError("Something went wrong")

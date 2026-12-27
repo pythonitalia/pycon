@@ -158,7 +158,7 @@ class Submission:
     @strawberry_django.field(
         only=["conference_id", "status"],
         select_related=["speaker"],
-        prefetch_related=["speaker__participants"],
+        prefetch_related=["speaker__participants", "co_speakers"],
     )
     def speaker(self, info: Info) -> SubmissionSpeaker | None:
         if not CanSeeSubmissionRestrictedFields().has_permission(
@@ -173,6 +173,35 @@ class Submission:
             _user=self.speaker,
             _conference_id=self.conference_id,
         )
+
+    @strawberry_django.field(
+        only=["conference_id", "status", "speaker_id"],
+        prefetch_related=["co_speakers__user__participants"],
+    )
+    def co_speakers(self, info: Info) -> list[SubmissionSpeaker] | None:
+        if not CanSeeSubmissionRestrictedFields().has_permission(
+            self, info, is_speaker_data=True
+        ):
+            return None
+
+        return [
+            SubmissionSpeaker(
+                id=co_speaker.user_id,
+                full_name=co_speaker.user.full_name,
+                gender=co_speaker.user.gender,
+                _user=co_speaker.user,
+                _conference_id=self.conference_id,
+            )
+            for co_speaker in self.co_speakers.all()
+            if co_speaker.user_id
+        ]
+
+    @strawberry_django.field(only=["speaker_id"], prefetch_related=["co_speakers"])
+    def co_speaker_emails(self, info: Info) -> list[str] | None:
+        if not CanSeeSubmissionPrivateFields().has_permission(self, info):
+            return None
+
+        return [co_speaker.email for co_speaker in self.co_speakers.all()]
 
     @strawberry_django.field(only=["id"])
     def id(self, info: Info) -> strawberry.ID:

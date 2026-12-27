@@ -8,10 +8,11 @@ import pytest
 from submissions.models import Submission
 from submissions.tasks import (
     notify_new_cfp_submission,
+    send_co_speaker_added_email,
     send_proposal_in_waiting_list_email,
     send_proposal_rejected_email,
 )
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 from users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -148,3 +149,40 @@ def test_send_proposal_in_waiting_list_email(sent_emails):
     assert sent_email.placeholders["proposal_type"] == submission.type.name
     assert sent_email.placeholders["conference_name"] == "Conf"
     assert sent_email.placeholders["speaker_name"] == "Marco"
+
+
+@pytest.mark.parametrize("has_account", [True, False])
+def test_send_co_speaker_added_email(sent_emails, settings, has_account):
+    settings.FRONTEND_URL = "https://pycon.it"
+    submission = SubmissionFactory(
+        conference__name=LazyI18nString({"en": "Conf"}),
+        title=LazyI18nString({"en": "Title"}),
+        speaker__full_name="Marco",
+        languages=["en"],
+    )
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=submission,
+        user=UserFactory(full_name="Ester") if has_account else None,
+        email="ester@example.org",
+    )
+    EmailTemplateFactory(
+        conference=submission.conference,
+        identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
+    )
+
+    send_co_speaker_added_email(co_speaker_id=co_speaker.id)
+
+    sent_email = sent_emails().get()
+    assert sent_email.recipient == co_speaker.user
+    assert sent_email.recipient_email == (
+        co_speaker.user.email if has_account else "ester@example.org"
+    )
+    assert sent_email.placeholders == {
+        "conference_name": "Conf",
+        "user_name": "Ester" if has_account else "there",
+        "speaker_name": "Marco",
+        "proposal_title": "Title",
+        "proposal_url": f"https://pycon.it/submission/{submission.hashid}",
+        "has_account": has_account,
+        "signup_url": "https://pycon.it/signup",
+    }

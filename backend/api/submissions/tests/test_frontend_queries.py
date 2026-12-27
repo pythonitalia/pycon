@@ -113,7 +113,7 @@ DYNAMIC_CONTENT_PROPOSALS_QUERY = (
 
 @pytest.mark.parametrize(
     ("submission_count", "expected_queries"),
-    [(1, 14), (4, 14)],
+    [(1, 15), (4, 15)],
 )
 def test_voting_submissions_frontend_query(
     graphql_client,
@@ -148,7 +148,7 @@ def test_voting_submissions_frontend_query(
 
 @pytest.mark.parametrize(
     ("submission_count", "expected_queries"),
-    [(1, 6), (4, 6)],
+    [(1, 7), (4, 7)],
 )
 def test_dynamic_content_proposals_frontend_query(
     graphql_client,

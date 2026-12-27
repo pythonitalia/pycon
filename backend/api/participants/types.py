@@ -2,6 +2,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import strawberry
 import strawberry_django
+from django.db.models import Q
 from strawberry.scalars import JSON
 
 from api.context import Info
@@ -48,11 +49,13 @@ class Participant:
     def proposals(
         self,
     ) -> list[Annotated["Submission", strawberry.lazy("api.submissions.types")]]:
-        return submission_models.Submission.objects.for_conference(
-            self.conference_id
-        ).filter(
-            speaker_id=self.user_id,
-            status=submission_models.Submission.STATUS.accepted,
+        return (
+            submission_models.Submission.objects.for_conference(self.conference_id)
+            .filter(
+                Q(speaker_id=self.user_id) | Q(co_speakers__user_id=self.user_id),
+                status=submission_models.Submission.STATUS.accepted,
+            )
+            .distinct()
         )
 
     @strawberry_django.field(only=["speaker_availabilities", "user_id"])

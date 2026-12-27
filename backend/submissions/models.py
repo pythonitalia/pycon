@@ -8,8 +8,9 @@ from model_utils.models import TimeStampedModel
 
 from api.helpers.ids import encode_hashid
 from i18n.fields import I18nCharField, I18nTextField
+from users.models import User
 
-from .querysets import SubmissionQuerySet
+from .querysets import SubmissionCoSpeakerQuerySet, SubmissionQuerySet
 
 
 class SubmissionTag(models.Model):
@@ -232,6 +233,49 @@ class ProposalMaterial(TimeStampedModel):
 
     def __str__(self):
         return f"{self.name} for {self.proposal.title}"
+
+
+class SubmissionCoSpeaker(TimeStampedModel):
+    submission = models.ForeignKey(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        verbose_name=_("submission"),
+        related_name="co_speakers",
+    )
+    email = models.EmailField(_("email"))
+    user = models.ForeignKey(
+        "users.User",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        verbose_name=_("user"),
+        related_name="+",
+    )
+
+    objects = SubmissionCoSpeakerQuerySet().as_manager()
+
+    def save(self, *args, **kwargs):
+        # Lowercased so the unique constraint ignores case.
+        self.email = self.email.strip().lower()
+
+        if not self.user_id:
+            self.user = User.objects.filter(email__iexact=self.email).first()
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.email} for {self.submission.title}"
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = _("co-speaker")
+        verbose_name_plural = _("co-speakers")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["submission", "email"],
+                name="unique_submission_co_speaker_email",
+            )
+        ]
 
 
 class SubmissionType(models.Model):

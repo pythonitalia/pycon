@@ -28,6 +28,10 @@ class EmailTemplateIdentifier(models.TextChoices):
         "proposal_received_confirmation",
         _("Proposal received confirmation"),
     )
+    proposal_co_speaker_added = (
+        "proposal_co_speaker_added",
+        _("Proposal co-speaker added"),
+    )
     speaker_communication = "speaker_communication", _("Speaker communication")
 
     voucher_code = "voucher_code", _("Voucher code")
@@ -119,6 +123,16 @@ class EmailTemplate(TimeStampedModel):
             "user_name",
             "proposal_title",
             "proposal_url",
+        ],
+        EmailTemplateIdentifier.proposal_co_speaker_added: [
+            *BASE_PLACEHOLDERS,
+            "conference_name",
+            "user_name",
+            "speaker_name",
+            "proposal_title",
+            "proposal_url",
+            "has_account",
+            "signup_url",
         ],
         EmailTemplateIdentifier.grant_approved: [
             *BASE_PLACEHOLDERS,

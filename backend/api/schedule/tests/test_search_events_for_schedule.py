@@ -119,7 +119,7 @@ def _search_events_for_schedule(client, **input):
 
 @pytest.mark.parametrize(
     ("event_count", "expected_queries"),
-    [(1, 10), (4, 10)],
+    [(1, 11), (4, 11)],
 )
 @pytest.mark.parametrize("has_participant", [True, False])
 def test_frontend_search_events_query(
@@ -275,7 +275,7 @@ def test_frontend_search_events_query_keeps_participants_scoped_by_conference(
         )
 
     admin_graphql_api_client.force_login(admin_superuser)
-    with django_assert_num_queries(10):
+    with django_assert_num_queries(12):
         response = admin_graphql_api_client.query(
             MULTI_CONFERENCE_SEARCH_EVENTS_QUERY,
             variables={

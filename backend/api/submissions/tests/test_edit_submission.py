@@ -5,6 +5,7 @@ from users.tests.factories import UserFactory
 from conferences.tests.factories import ConferenceFactory
 from submissions.tests.factories import (
     ProposalMaterialFactory,
+    SubmissionCoSpeakerFactory,
     SubmissionFactory,
     SubmissionTagFactory,
 )
@@ -48,6 +49,7 @@ def _update_submission(
     new_speaker_availabilities=None,
     new_materials=None,
     new_do_not_record=None,
+    new_co_speaker_emails=None,
     omit_tags=False,
 ):
     new_topic = new_topic or submission.topic
@@ -143,6 +145,7 @@ def _update_submission(
                         url
                         id
                     }
+                    validationCoSpeakerEmails: coSpeakerEmails
                 }
             }
         }
@@ -175,6 +178,11 @@ def _update_submission(
                 "speakerAvailabilities": new_speaker_availabilities,
                 "materials": new_materials,
                 "doNotRecord": new_do_not_record,
+                **(
+                    {}
+                    if new_co_speaker_emails is None
+                    else {"coSpeakerEmails": new_co_speaker_emails}
+                ),
             }
         },
     )
@@ -262,6 +270,72 @@ def test_update_submission_without_tags_keeps_existing_tags(graphql_client, user
 
     assert response["data"]["updateSubmission"]["__typename"] == "Submission"
     assert {tag.name for tag in submission.tags.all()} == {"python", "ml"}
+
+
+@pytest.mark.parametrize(
+    ("new_co_speaker_emails", "expected_emails", "expected_notified_emails"),
+    [
+        (None, ["kept@example.org", "removed@example.org"], []),
+        (
+            ["kept@example.org", "Added@example.org"],
+            ["kept@example.org", "added@example.org"],
+            ["added@example.org"],
+        ),
+    ],
+)
+def test_update_submission_co_speakers(
+    graphql_client,
+    user,
+    mocker,
+    django_capture_on_commit_callbacks,
+    new_co_speaker_emails,
+    expected_emails,
+    expected_notified_emails,
+):
+    mock_email = mocker.patch("api.submissions.mutations.send_co_speaker_added_email")
+    conference = ConferenceFactory(
+        topics=("life",),
+        languages=("en",),
+        durations=("10",),
+        active_cfp=True,
+        audience_levels=("adult",),
+        submission_types=("talk",),
+    )
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["en"],
+        conference=conference,
+    )
+    SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="kept@example.org"
+    )
+    SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="removed@example.org"
+    )
+
+    graphql_client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _update_submission(
+            graphql_client,
+            submission=submission,
+            new_co_speaker_emails=new_co_speaker_emails,
+            omit_tags=True,
+        )
+
+    assert response["data"]["updateSubmission"]["__typename"] == "Submission"
+    assert list(submission.co_speakers.values_list("email", flat=True)) == (
+        expected_emails
+    )
+    notified_emails = [
+        submission.co_speakers.get(id=call.kwargs["co_speaker_id"]).email
+        for call in mock_email.delay.call_args_list
+    ]
+    assert notified_emails == expected_notified_emails
 
 
 def test_update_submission_with_materials(graphql_client, user):

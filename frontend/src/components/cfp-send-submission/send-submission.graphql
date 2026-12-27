@@ -28,6 +28,7 @@ mutation SendSubmission($input: SendSubmissionInput!, $language: String!) {
         validationSpeakerInstagramHandle: speakerInstagramHandle
         validationSpeakerLinkedinUrl: speakerLinkedinUrl
         validationSpeakerFacebookUrl: speakerFacebookUrl
+        validationCoSpeakerEmails: coSpeakerEmails
         nonFieldErrors
       }
     }

@@ -1,5 +1,5 @@
 import re
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 from conferences.tests.factories import ConferenceFactory, ConferenceVoucherFactory
 from django.contrib import messages
 from django.contrib.admin.sites import AdminSite
@@ -131,6 +131,80 @@ def test_mark_speakers_to_receive_vouchers_includes_co_speakers(rf, mocker):
     assert conference_voucher_2.conference_id == conference.id
     assert conference_voucher_2.pretix_voucher_id is None
     assert conference_voucher_2.voucher_type == ConferenceVoucher.VoucherType.CO_SPEAKER
+
+
+@pytest.mark.parametrize("co_speaker_has_account", [True, False])
+def test_mark_speakers_to_receive_vouchers_prefers_submission_co_speakers(
+    rf, mocker, co_speaker_has_account
+):
+    mocker.patch(
+        "conferences.models.conference_voucher.get_random_string",
+        side_effect=["CODE1", "CODE2"],
+    )
+    mocker.patch("schedule.admin.messages")
+
+    conference = ConferenceFactory(pretix_conference_voucher_quota_id=123)
+    schedule_item = ScheduleItemFactory(
+        type=ScheduleItem.TYPES.talk,
+        conference=conference,
+        submission=SubmissionFactory(conference=conference),
+        additional_speakers=1,
+    )
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission,
+        user=UserFactory() if co_speaker_has_account else None,
+        email="co-speaker@example.org",
+    )
+    additional_speaker_id = schedule_item.additional_speakers.get().user_id
+
+    mark_speakers_to_receive_vouchers(
+        None,
+        request=rf.get("/"),
+        queryset=ScheduleItem.objects.filter(conference=conference),
+    )
+
+    expected_co_speaker_id = (
+        co_speaker.user_id if co_speaker_has_account else additional_speaker_id
+    )
+    assert dict(ConferenceVoucher.objects.values_list("user_id", "voucher_type")) == {
+        schedule_item.submission.speaker_id: ConferenceVoucher.VoucherType.SPEAKER,
+        expected_co_speaker_id: ConferenceVoucher.VoucherType.CO_SPEAKER,
+    }
+
+
+def test_speaker_voucher_is_kept_when_co_speaking_a_later_talk(rf, mocker):
+    mocker.patch(
+        "conferences.models.conference_voucher.get_random_string",
+        side_effect=["CODE1", "CODE2"],
+    )
+    mocker.patch("schedule.admin.messages")
+
+    conference = ConferenceFactory(pretix_conference_voucher_quota_id=123)
+    speaker = UserFactory()
+    later_speaker = UserFactory()
+
+    ScheduleItemFactory(
+        type=ScheduleItem.TYPES.talk,
+        conference=conference,
+        submission=SubmissionFactory(conference=conference, speaker=speaker),
+    )
+    later_schedule_item = ScheduleItemFactory(
+        type=ScheduleItem.TYPES.talk,
+        conference=conference,
+        submission=SubmissionFactory(conference=conference, speaker=later_speaker),
+    )
+    SubmissionCoSpeakerFactory(submission=later_schedule_item.submission, user=speaker)
+
+    mark_speakers_to_receive_vouchers(
+        None,
+        request=rf.get("/"),
+        queryset=ScheduleItem.objects.filter(conference=conference),
+    )
+
+    assert dict(ConferenceVoucher.objects.values_list("user_id", "voucher_type")) == {
+        speaker.id: ConferenceVoucher.VoucherType.SPEAKER,
+        later_speaker.id: ConferenceVoucher.VoucherType.SPEAKER,
+    }
 
 
 def test_additional_speakers_without_main_speaker_are_marked_for_a_speaker_voucher(
@@ -647,6 +721,12 @@ def test_email_speakers_with_co_speakers(rf, admin_user, mocker):
     ScheduleItemAdditionalSpeakerFactory(
         user=additional_speaker, scheduleitem=schedule_item
     )
+    submission_co_speaker = SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission
+    ).user
+    SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission, user=None, email="pending@example.org"
+    )
 
     admin = ScheduleItemAdmin(
         model=ScheduleItem,
@@ -666,11 +746,18 @@ def test_email_speakers_with_co_speakers(rf, admin_user, mocker):
     request.user = admin_user
     admin.email_speakers(request)
 
-    assert mock_send_comm.delay.call_count == 2
+    assert mock_send_comm.delay.call_count == 3
     mock_send_comm.delay.assert_has_calls(
         [
             call(
                 user_id=user.id,
+                conference_id=conference.id,
+                subject="Subject",
+                body="Body",
+                only_speakers_without_ticket=False,
+            ),
+            call(
+                user_id=submission_co_speaker.id,
                 conference_id=conference.id,
                 subject="Subject",
                 body="Body",
@@ -687,7 +774,7 @@ def test_email_speakers_with_co_speakers(rf, admin_user, mocker):
         any_order=True,
     )
     admin.message_user.assert_called_once_with(
-        request, "Scheduled 2 emails.", messages.SUCCESS
+        request, "Scheduled 3 emails.", messages.SUCCESS
     )
 
 

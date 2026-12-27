@@ -84,11 +84,12 @@ def mark_speakers_to_receive_vouchers(modeladmin, request, queryset):
     for schedule_item in (
         queryset.exclude(submission__speaker_id__in=excluded_speakers)
         .prefetch_related(
+            "submission__co_speakers",
             Prefetch(
                 "additional_speakers",
                 queryset=ScheduleItemAdditionalSpeaker.objects.order_by("id"),
                 to_attr="additional_speakers_sorted",
-            )
+            ),
         )
         .order_by("submission__speaker_id")
     ):
@@ -103,20 +104,29 @@ def mark_speakers_to_receive_vouchers(modeladmin, request, queryset):
                 vouchers_to_create[speaker_id] = ConferenceVoucher.VoucherType.SPEAKER
                 created_codes = created_codes + 1
 
-        first_co_speaker = (
-            schedule_item.additional_speakers_sorted[0]
-            if schedule_item.additional_speakers_sorted
-            else None
-        )
-        if first_co_speaker and not voucher_exists(
-            existing_vouchers, first_co_speaker.user_id
+        co_speaker_ids = [
+            co_speaker.user_id
+            for co_speaker in (
+                schedule_item.submission.co_speakers.all() if has_main_speaker else []
+            )
+            if co_speaker.user_id
+        ] + [
+            additional_speaker.user_id
+            for additional_speaker in schedule_item.additional_speakers_sorted
+        ]
+        first_co_speaker_id = co_speaker_ids[0] if co_speaker_ids else None
+
+        if (
+            first_co_speaker_id
+            and not voucher_exists(existing_vouchers, first_co_speaker_id)
+            and first_co_speaker_id not in vouchers_to_create
         ):
             voucher_type = (
                 ConferenceVoucher.VoucherType.CO_SPEAKER
                 if has_main_speaker
                 else ConferenceVoucher.VoucherType.SPEAKER
             )
-            vouchers_to_create[first_co_speaker.user_id] = voucher_type
+            vouchers_to_create[first_co_speaker_id] = voucher_type
 
             created_codes = created_codes + 1
 
@@ -419,6 +429,7 @@ class ScheduleItemAdmin(ConferencePermissionMixin, admin.ModelAdmin):
             .select_related("submission__speaker")
             .prefetch_related(
                 "rooms",
+                "submission__co_speakers__user",
                 "additional_speakers__user",
                 "keynote__speakers__user",
             )
@@ -472,28 +483,32 @@ class ScheduleItemAdmin(ConferencePermissionMixin, admin.ModelAdmin):
             )
             notified_ids = set()
 
-            for schedule_item in schedule_items.all():
-                if (
-                    schedule_item.submission_id
-                    and schedule_item.submission.speaker_id not in notified_ids
-                ):
-                    send_speaker_communication_email.delay(
-                        user_id=schedule_item.submission.speaker_id,
-                        subject=subject,
-                        body=body,
-                        only_speakers_without_ticket=only_speakers_without_ticket,
-                        conference_id=conference.id,
-                    )
-                    notified_ids.add(schedule_item.submission.speaker_id)
+            for schedule_item in schedule_items.prefetch_related(
+                "submission__co_speakers", "additional_speakers"
+            ):
+                speaker_ids = []
 
-                for additional_speaker in schedule_item.additional_speakers.all():
-                    if additional_speaker.user_id in notified_ids:
+                if schedule_item.submission_id:
+                    speaker_ids.append(schedule_item.submission.speaker_id)
+                    speaker_ids.extend(
+                        co_speaker.user_id
+                        for co_speaker in schedule_item.submission.co_speakers.all()
+                        if co_speaker.user_id
+                    )
+
+                speaker_ids.extend(
+                    additional_speaker.user_id
+                    for additional_speaker in schedule_item.additional_speakers.all()
+                )
+
+                for speaker_id in speaker_ids:
+                    if speaker_id in notified_ids:
                         continue
 
-                    notified_ids.add(additional_speaker.user_id)
+                    notified_ids.add(speaker_id)
 
                     send_speaker_communication_email.delay(
-                        user_id=additional_speaker.user_id,
+                        user_id=speaker_id,
                         subject=subject,
                         body=body,
                         only_speakers_without_ticket=only_speakers_without_ticket,

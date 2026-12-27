@@ -5,6 +5,8 @@ from grants.tasks import get_name
 from notifications.models import EmailTemplate, EmailTemplateIdentifier
 from strawberry.scalars import JSON
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 import math
 import re
@@ -20,13 +22,15 @@ from conferences.models.conference import Conference
 from i18n.strings import LazyI18nString
 from languages.models import Language
 from participants.models import Participant
-from submissions.models import ProposalMaterial, Submission as SubmissionModel
-from submissions.tasks import notify_new_cfp_submission
+from submissions import models as submission_models
+from submissions.tasks import notify_new_cfp_submission, send_co_speaker_added_email
+from users import models as user_models
 
 from .types import Submission, SubmissionMaterialInput
 
 FACEBOOK_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?facebook\.com\/")
 LINKEDIN_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?linkedin\.com\/")
+MAX_CO_SPEAKERS = 3
 
 
 @strawberry.type
@@ -54,6 +58,7 @@ class SendSubmissionErrors(BaseErrorType):
         tags: list[str] = strawberry.field(default_factory=list)
         short_social_summary: list[str] = strawberry.field(default_factory=list)
         materials: list[ProposalMaterialErrors] = strawberry.field(default_factory=list)
+        co_speaker_emails: list[str] = strawberry.field(default_factory=list)
 
         speaker_bio: list[str] = strawberry.field(default_factory=list)
         speaker_photo: list[str] = strawberry.field(default_factory=list)
@@ -114,8 +119,42 @@ class BaseSubmissionInput:
                         f"{to_text[language]}: Cannot be more than {max_length} chars",
                     )
 
-    def validate(self, conference: Conference):
+    def validate_co_speaker_emails(
+        self, errors: SendSubmissionErrors, speaker: user_models.User
+    ):
+        if self.co_speaker_emails is None:
+            return
+
+        if len(self.co_speaker_emails) > MAX_CO_SPEAKERS:
+            errors.add_error(
+                "co_speaker_emails",
+                f"You can only add up to {MAX_CO_SPEAKERS} co-speakers",
+            )
+            return
+
+        seen_emails = set()
+        for email in self.co_speaker_emails:
+            normalized_email = email.strip().lower()
+
+            try:
+                validate_email(normalized_email)
+            except ValidationError:
+                errors.add_error("co_speaker_emails", f"{email}: Invalid email")
+                continue
+
+            if normalized_email == speaker.email.lower():
+                errors.add_error(
+                    "co_speaker_emails", "You cannot add yourself as a co-speaker"
+                )
+            elif normalized_email in seen_emails:
+                errors.add_error("co_speaker_emails", f"{email}: Added more than once")
+
+            seen_emails.add(normalized_email)
+
+    def validate(self, conference: Conference, speaker: user_models.User):
         errors = SendSubmissionErrors()
+
+        self.validate_co_speaker_emails(errors, speaker)
 
         if self.tags and len(self.tags) > 3:
             errors.add_error("tags", "You can only add up to 3 tags")
@@ -124,7 +163,7 @@ class BaseSubmissionInput:
             errors.add_error(
                 "speaker_level", "You need to specify what is your speaker experience"
             )
-        elif self.speaker_level not in SubmissionModel.SPEAKER_LEVELS:
+        elif self.speaker_level not in submission_models.Submission.SPEAKER_LEVELS:
             errors.add_error("speaker_level", "Select a valid choice")
 
         if not self.languages:
@@ -225,6 +264,7 @@ class SendSubmissionInput(BaseSubmissionInput):
     topic: Optional[strawberry.ID] = strawberry.field(default=None)
     tags: list[strawberry.ID] = strawberry.field(default_factory=list)
     do_not_record: bool = strawberry.field(default=False)
+    co_speaker_emails: list[str] = strawberry.field(default_factory=list)
 
 
 @strawberry.input
@@ -256,15 +296,18 @@ class UpdateSubmissionInput(BaseSubmissionInput):
     tags: Optional[list[strawberry.ID]] = strawberry.field(default=None)
     materials: list[SubmissionMaterialInput] = strawberry.field(default_factory=list)
     do_not_record: bool = strawberry.field(default=False)
+    co_speaker_emails: Optional[list[str]] = strawberry.field(default=None)
 
-    def validate(self, conference: Conference, submission: SubmissionModel):
-        errors = super().validate(conference)
+    def validate(
+        self, conference: Conference, submission: submission_models.Submission
+    ):
+        errors = super().validate(conference, submission.speaker)
 
         # Check if CFP is closed and prevent editing of restricted fields
         # Exception: accepted submissions can still be edited
         if (
             not conference.is_cfp_open
-            and submission.status != SubmissionModel.STATUS.accepted
+            and submission.status != submission_models.Submission.STATUS.accepted
         ):
             restricted_fields = (
                 "title",
@@ -306,6 +349,27 @@ UpdateSubmissionOutput = Annotated[
 ]
 
 
+def _set_co_speakers(
+    submission: submission_models.Submission, emails: list[str]
+) -> None:
+    emails = list(dict.fromkeys(email.strip().lower() for email in emails))
+    submission.co_speakers.exclude(email__in=emails).delete()
+    existing_emails = set(submission.co_speakers.values_list("email", flat=True))
+
+    for email in emails:
+        if email in existing_emails:
+            continue
+
+        co_speaker = submission_models.SubmissionCoSpeaker.objects.create(
+            submission=submission, email=email
+        )
+        transaction.on_commit(
+            lambda co_speaker_id=co_speaker.id: send_co_speaker_added_email.delay(
+                co_speaker_id=co_speaker_id
+            )
+        )
+
+
 @strawberry.type
 class SubmissionsMutations:
     @strawberry.mutation(permission_classes=[IsAuthenticated])
@@ -314,7 +378,7 @@ class SubmissionsMutations:
     ) -> UpdateSubmissionOutput:
         request = info.context.request
 
-        instance = SubmissionModel.objects.get_by_hashid(input.instance)
+        instance = submission_models.Submission.objects.get_by_hashid(input.instance)
         if not instance.can_edit(info.context.request):
             return SendSubmissionErrors.with_error(
                 "non_field_errors", "You cannot edit this submission"
@@ -348,6 +412,9 @@ class SubmissionsMutations:
         if input.tags is not None:
             instance.tags.set(input.tags)
 
+        if input.co_speaker_emails is not None:
+            _set_co_speakers(instance, input.co_speaker_emails)
+
         instance.save()
 
         materials_to_create = []
@@ -369,7 +436,7 @@ class SubmissionsMutations:
                 materials_to_update.append(existing_material)
             else:
                 materials_to_create.append(
-                    ProposalMaterial(
+                    submission_models.ProposalMaterial(
                         proposal=instance,
                         name=material.name,
                         url=material.url,
@@ -380,15 +447,15 @@ class SubmissionsMutations:
         if to_delete := [
             m.id for m in existing_materials.values() if m not in materials_to_update
         ]:
-            ProposalMaterial.objects.filter(
+            submission_models.ProposalMaterial.objects.filter(
                 proposal=instance,
                 id__in=to_delete,
             ).delete()
 
         if materials_to_create:
-            ProposalMaterial.objects.bulk_create(materials_to_create)
+            submission_models.ProposalMaterial.objects.bulk_create(materials_to_create)
         if materials_to_update:
-            ProposalMaterial.objects.bulk_update(
+            submission_models.ProposalMaterial.objects.bulk_update(
                 materials_to_update, fields=["name", "url", "file_id"]
             )
 
@@ -427,14 +494,14 @@ class SubmissionsMutations:
         if not conference:
             return SendSubmissionErrors.with_error("conference", "Invalid conference")
 
-        errors = input.validate(conference=conference)
+        errors = input.validate(conference=conference, speaker=request.user)
 
         if not conference.is_cfp_open:
             errors.add_error("non_field_errors", "The call for paper is not open!")
 
         if conference.max_proposals_per_user is not None:
             user_submissions_count = (
-                SubmissionModel.objects.of_user(request.user)
+                submission_models.Submission.objects.of_user(request.user)
                 .for_conference(conference)
                 .non_cancelled()
                 .count()
@@ -450,7 +517,7 @@ class SubmissionsMutations:
 
         input.clean()
 
-        instance = SubmissionModel.objects.create(
+        instance = submission_models.Submission.objects.create(
             speaker_id=request.user.id,
             conference=conference,
             title=LazyI18nString(input.title.to_dict()),
@@ -469,6 +536,7 @@ class SubmissionsMutations:
 
         instance.languages.set(languages)
         instance.tags.set(input.tags)
+        _set_co_speakers(instance, input.co_speaker_emails)
 
         Participant.objects.update_or_create(
             user_id=request.user.id,

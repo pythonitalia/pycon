@@ -1,4 +1,8 @@
-from schedule.tests.factories import ScheduleItemFactory
+from schedule.tests.factories import (
+    ScheduleItemAdditionalSpeakerFactory,
+    ScheduleItemFactory,
+)
+from submissions.tests.factories import SubmissionCoSpeakerFactory
 import pytest
 from django.core import exceptions
 from pytest import mark
@@ -30,3 +34,24 @@ def test_save_with_update_fields():
     schedule_item.refresh_from_db()
 
     assert schedule_item.title == "Example"
+
+
+@mark.django_db
+def test_speakers_include_submission_co_speakers_with_an_account():
+    schedule_item = ScheduleItemFactory(type=ScheduleItem.TYPES.talk)
+    co_speaker = SubmissionCoSpeakerFactory(submission=schedule_item.submission)
+    SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission, user=None, email="pending@example.org"
+    )
+    additional_speaker = ScheduleItemAdditionalSpeakerFactory(
+        scheduleitem=schedule_item
+    )
+    ScheduleItemAdditionalSpeakerFactory(
+        scheduleitem=schedule_item, user=co_speaker.user
+    )
+
+    assert schedule_item.speakers == [
+        schedule_item.submission.speaker,
+        co_speaker.user,
+        additional_speaker.user,
+    ]

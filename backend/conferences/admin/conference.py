@@ -398,6 +398,7 @@ class ConferenceAdmin(
                 "submission__speaker", "keynote", "language", "slot__day"
             )
             .prefetch_related(
+                "submission__co_speakers__user",
                 "additional_speakers__user",
                 "keynote__speakers__user",
             )

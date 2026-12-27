@@ -25,6 +25,7 @@ def user_schedule_item_favourites_calendar(request, conference_id, hash_user_id)
         )
         .prefetch_related(
             "rooms",
+            "submission__co_speakers__user",
             "additional_speakers__user",
             "keynote__speakers__user",
         )

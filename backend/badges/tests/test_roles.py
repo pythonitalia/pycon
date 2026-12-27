@@ -1,6 +1,6 @@
 from django.conf import settings
 from conferences.tests.factories import ConferenceFactory
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 from schedule.tests.factories import (
     ScheduleItemAdditionalSpeakerFactory,
     ScheduleItemFactory,
@@ -32,6 +32,10 @@ def test_get_all_speakers_user_ids():
     )
     additional_speaker = ScheduleItemAdditionalSpeakerFactory()
     schedule_item_3.additional_speakers.add(additional_speaker)
+    co_speaker = SubmissionCoSpeakerFactory(submission=schedule_item_2.submission)
+    SubmissionCoSpeakerFactory(
+        submission=schedule_item_2.submission, user=None, email="pending@example.org"
+    )
 
     schedule_item_different_conf = ScheduleItemFactory(
         type="talk",
@@ -40,11 +44,12 @@ def test_get_all_speakers_user_ids():
     )
 
     speaker_ids = speakers_user_ids(schedule_item_1.conference)
-    assert len(speaker_ids) == 4
+    assert len(speaker_ids) == 5
     assert schedule_item_1.submission.speaker_id in speaker_ids
     assert schedule_item_2.submission.speaker_id in speaker_ids
     assert schedule_item_3.submission.speaker_id in speaker_ids
     assert additional_speaker.user_id in speaker_ids
+    assert co_speaker.user_id in speaker_ids
 
     assert schedule_item_different_conf.submission.speaker_id not in speaker_ids
 

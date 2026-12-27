@@ -19,7 +19,11 @@ from schedule.tests.factories import (
     ScheduleItemFactory,
     SlotFactory,
 )
-from submissions.tests.factories import SubmissionFactory, SubmissionTypeFactory
+from submissions.tests.factories import (
+    SubmissionCoSpeakerFactory,
+    SubmissionFactory,
+    SubmissionTypeFactory,
+)
 
 SCHEDULE_QUERY = """
 query Schedule($code: String!, $language: String!) {
@@ -127,7 +131,7 @@ query Schedule($code: String!, $language: String!) {
 @pytest.mark.parametrize("item_count", [1, 4])
 @pytest.mark.parametrize(
     ("item_source", "expected_queries"),
-    [("submission", 13), ("keynote", 14), ("additional", 13)],
+    [("submission", 14), ("co_speaker", 16), ("keynote", 14), ("additional", 13)],
 )
 @pytest.mark.django_db
 def test_frontend_schedule_query_is_constant(
@@ -151,7 +155,7 @@ def test_frontend_schedule_query_is_constant(
 
     for index in range(item_count):
         slot = SlotFactory(day=day, hour=time(9 + index), duration=30)
-        if item_source == "submission":
+        if item_source in ("submission", "co_speaker"):
             submission = SubmissionFactory(
                 conference=conference,
                 audience_level=audience_level,
@@ -161,6 +165,8 @@ def test_frontend_schedule_query_is_constant(
                 tags=[f"tag-{index}"],
             )
             speaker = submission.speaker
+            if item_source == "co_speaker":
+                speaker = SubmissionCoSpeakerFactory(submission=submission).user
             ScheduleItemFactory(
                 conference=conference,
                 slot=slot,
@@ -215,4 +221,4 @@ def test_frontend_schedule_query_is_constant(
         for item in slot["items"]
     ]
     assert len(items) == item_count
-    assert all(item["speakers"][0]["participant"]["photo"] for item in items)
+    assert all(item["speakers"][-1]["participant"]["photo"] for item in items)

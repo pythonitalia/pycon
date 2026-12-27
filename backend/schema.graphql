@@ -16,7 +16,9 @@ input AddMediaPartnershipInput {
   position: Int!
 }
 
-union AddMediaPartnershipResult = MediaPartnershipBoard | AddMediaPartnershipError
+union AddMediaPartnershipResult =
+  | MediaPartnershipBoard
+  | AddMediaPartnershipError
 
 enum AgeGroup {
   range_under_18
@@ -124,14 +126,35 @@ type BillingAddress {
   pec: String!
 }
 
-union Block = CMSMap | HomeIntroSection | NewsGridSection | CheckoutSection | CommunitiesSection | DynamicContentDisplaySection | HomepageHero | InformationSection | KeynotersSection | LiveStreamingSection | SchedulePreviewSection | SliderCardsSection | SocialsSection | SpecialGuestSection | SponsorsSection | TextSection
+union Block =
+  | CMSMap
+  | HomeIntroSection
+  | NewsGridSection
+  | CheckoutSection
+  | CommunitiesSection
+  | DynamicContentDisplaySection
+  | HomepageHero
+  | InformationSection
+  | KeynotersSection
+  | LiveStreamingSection
+  | SchedulePreviewSection
+  | SliderCardsSection
+  | SocialsSection
+  | SpecialGuestSection
+  | SponsorsSection
+  | TextSection
 
 enum BodyTextSize {
   TEXT_1
   TEXT_2
 }
 
-union BookScheduleItemResult = ScheduleItem | ScheduleItemIsFull | UserNeedsConferenceTicket | UserIsAlreadyBooked | ScheduleItemNotBookable
+union BookScheduleItemResult =
+  | ScheduleItem
+  | ScheduleItemIsFull
+  | UserNeedsConferenceTicket
+  | UserIsAlreadyBooked
+  | ScheduleItemNotBookable
 
 type CMSMap {
   id: ID!
@@ -147,7 +170,10 @@ type CTA {
   link: String!
 }
 
-union CancelBookingScheduleItemResult = ScheduleItem | UserIsNotBooked | ScheduleItemNotBookable
+union CancelBookingScheduleItemResult =
+  | ScheduleItem
+  | UserIsNotBooked
+  | ScheduleItemNotBookable
 
 input ChangeScheduleItemSlotInput {
   conferenceId: ID!
@@ -223,7 +249,10 @@ type Conference {
   durations: [Duration!]!
   voucher(code: String!): Voucher
   timezone: String!
-  tickets(language: String!, showUnavailableTickets: Boolean! = false): [TicketItem!]!
+  tickets(
+    language: String!
+    showUnavailableTickets: Boolean! = false
+  ): [TicketItem!]!
   deadlines: [Deadline!]!
   isCFPOpen: Boolean!
   isVotingOpen: Boolean!
@@ -334,12 +363,19 @@ type CustomerPortalResponse {
   billingPortalUrl: String!
 }
 
-union CustomerPortalResult = CustomerPortalResponse | NoSubscription | NotSubscribedViaStripe
+union CustomerPortalResult =
+  | CustomerPortalResponse
+  | NoSubscription
+  | NotSubscribedViaStripe
 
-"""Date (isoformat)"""
+"""
+Date (isoformat)
+"""
 scalar Date
 
-"""Date with time (isoformat)"""
+"""
+Date with time (isoformat)
+"""
 scalar DateTime
 
 type Day {
@@ -376,7 +412,9 @@ enum DeadlineStatus {
   IN_THE_PAST
 }
 
-"""Decimal (fixed-point)"""
+"""
+Decimal (fixed-point)
+"""
 scalar Decimal
 
 type Duration {
@@ -490,7 +528,9 @@ type GenericPagePreview {
   genericPage: GenericPage!
 }
 
-union GenericPagePreviewNewsArticlePreview = GenericPagePreview | NewsArticlePreview
+union GenericPagePreviewNewsArticlePreview =
+  | GenericPagePreview
+  | NewsArticlePreview
 
 union GenericPageSiteNotFoundError = GenericPage | SiteNotFoundError
 
@@ -671,7 +711,10 @@ type InvoiceInformationErrors {
 """
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
-scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+scalar JSON
+  @specifiedBy(
+    url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf"
+  )
 
 type JobListing {
   id: ID!
@@ -771,7 +814,9 @@ type MediaPartnershipBoard {
   """
   communities: [MediaPartnershipBoardCommunity!]!
 
-  """Codes of the other conferences that had media partners, newest first."""
+  """
+  Codes of the other conferences that had media partners, newest first.
+  """
   partnerConferences: [String!]!
   canAddPartnerships: Boolean!
 }
@@ -781,7 +826,9 @@ type MediaPartnershipBoardCommunity {
   name: String!
   kind: CommunityKind!
 
-  """Its media partnerships, newest conference first."""
+  """
+  Its media partnerships, newest conference first.
+  """
   editions: [MediaPartnershipBoardEdition!]!
   languageCode: String!
   lastConferenceCode: String!
@@ -831,7 +878,9 @@ input MoveMediaPartnershipInput {
   position: Int!
 }
 
-union MoveMediaPartnershipResult = MediaPartnershipBoard | MoveMediaPartnershipError
+union MoveMediaPartnershipResult =
+  | MediaPartnershipBoard
+  | MoveMediaPartnershipError
 
 input MultiLingualInput {
   en: String! = ""
@@ -847,20 +896,31 @@ type Mutation {
   updateSubmission(input: UpdateSubmissionInput!): UpdateSubmissionOutput!
   sendSubmission(input: SendSubmissionInput!): SendSubmissionOutput!
   sendVote(input: SendVoteInput!): SendVoteOutput!
-  createOrder(conference: String!, input: CreateOrderInput!): CreateOrderResultCreateOrderErrors!
+  createOrder(
+    conference: String!
+    input: CreateOrderInput!
+  ): CreateOrderResultCreateOrderErrors!
   sendGrant(input: SendGrantInput!): SendGrantResult!
   updateGrant(input: UpdateGrantInput!): UpdateGrantResult!
   sendGrantReply(input: SendGrantReplyInput!): SendGrantReplyResult!
-  subscribeToNewsletter(input: SubscribeToNewsletterInput!): SubscribeToNewsletterOutput!
+  subscribeToNewsletter(
+    input: SubscribeToNewsletterInput!
+  ): SubscribeToNewsletterOutput!
   bookScheduleItem(id: ID!): BookScheduleItemResult!
   cancelBookingScheduleItem(id: ID!): CancelBookingScheduleItemResult!
   starScheduleItem(id: ID!): OperationSuccess!
   unstarScheduleItem(id: ID!): OperationSuccess!
-  updateScheduleInvitation(input: UpdateScheduleInvitationInput!): ScheduleInvitationNotFoundScheduleInvitation!
+  updateScheduleInvitation(
+    input: UpdateScheduleInvitationInput!
+  ): ScheduleInvitationNotFoundScheduleInvitation!
   changeScheduleItemSlot(input: ChangeScheduleItemSlotInput!): [ScheduleSlot!]!
   createScheduleItem(input: CreateScheduleItemInput!): ScheduleSlot!
   createScheduleSlot(input: CreateScheduleSlotInput!): Day!
-  updateAttendeeTicket(conference: String!, input: UpdateAttendeeTicketInput!, language: String! = "en"): UpdateAttendeeTicketResult!
+  updateAttendeeTicket(
+    conference: String!
+    input: UpdateAttendeeTicketInput!
+    language: String! = "en"
+  ): UpdateAttendeeTicketResult!
   registerVolunteerDevice(deviceToken: String!, platform: Platform!): Boolean!
   uploadFile(input: UploadFileInput!): UploadFileOutput!
   finalizeUpload(input: FinalizeUploadInput!): File!
@@ -877,11 +937,21 @@ type Mutation {
   manageUserSubscription: CustomerPortalResult!
   subscribeUserToAssociation: SubscribeUserResult!
   sendSponsorLead(input: SendSponsorLeadInput!): SendSponsorLeadOutput!
-  updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
-  requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
-  moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
-  addMediaPartnership(input: AddMediaPartnershipInput!): AddMediaPartnershipResult!
-  sendMediaPartnerInvitation(input: SendMediaPartnerInvitationInput!): SendMediaPartnerInvitationResult!
+  updateInvitationLetterDocument(
+    input: UpdateInvitationLetterDocumentInput!
+  ): UpdateInvitationLetterDocumentResult!
+  requestInvitationLetter(
+    input: RequestInvitationLetterInput!
+  ): RequestInvitationLetterResult!
+  moveMediaPartnership(
+    input: MoveMediaPartnershipInput!
+  ): MoveMediaPartnershipResult!
+  addMediaPartnership(
+    input: AddMediaPartnershipInput!
+  ): AddMediaPartnershipResult!
+  sendMediaPartnerInvitation(
+    input: SendMediaPartnerInvitationInput!
+  ): SendMediaPartnerInvitationResult!
 }
 
 type NewsArticle {
@@ -1049,7 +1119,17 @@ input ProposalMaterialInput {
 type Query {
   conference(code: String!): Conference!
   submission(id: ID!): Submission
-  submissions(code: String!, languages: [String!] = null, voted: Boolean = null, tags: [String!] = null, types: [String!] = null, audienceLevels: [String!] = null, page: Int = 1, pageSize: Int = 50, onlyAccepted: Boolean! = false): SubmissionPaginated
+  submissions(
+    code: String!
+    languages: [String!] = null
+    voted: Boolean = null
+    tags: [String!] = null
+    types: [String!] = null
+    audienceLevels: [String!] = null
+    page: Int = 1
+    pageSize: Int = 50
+    onlyAccepted: Boolean! = false
+  ): SubmissionPaginated
   submissionTags: [SubmissionTag!]!
   votingTags(conference: String!): [SubmissionTag!]!
   countries: [Country!]!
@@ -1059,20 +1139,37 @@ type Query {
   jobListing(slug: String!): JobListing
   scheduleInvitation(submissionId: ID!): ScheduleInvitation
   unassignedScheduleItems(conferenceId: ID!): [ScheduleItem!]!
-  searchEventsForSchedule(conferenceId: ID!, query: String!): SearchEventsForScheduleResult!
+  searchEventsForSchedule(
+    conferenceId: ID!
+    query: String!
+  ): SearchEventsForScheduleResult!
   notifications: [Notification!]!
   checklist: [ChecklistItem!]!
   participant(id: ID!, conference: String!): Participant
   ticketIdToHashid(ticketId: ID!, conferenceCode: String!): String
-  conferenceRoleForTicketData(conferenceCode: String!, rawTicketData: String!): TicketDataConferenceRole!
+  conferenceRoleForTicketData(
+    conferenceCode: String!
+    rawTicketData: String!
+  ): TicketDataConferenceRole!
   badgeScan(id: ID!): BadgeScan
-  badgeScans(conferenceCode: String!, page: Int = 1, pageSize: Int! = 100): BadgeScanPaginated!
+  badgeScans(
+    conferenceCode: String!
+    page: Int = 1
+    pageSize: Int! = 100
+  ): BadgeScanPaginated!
   me: User!
-  cmsPage(hostname: String!, slug: String!, language: String!): GenericPageSiteNotFoundError
+  cmsPage(
+    hostname: String!
+    slug: String!
+    language: String!
+  ): GenericPageSiteNotFoundError
   cmsPages(hostname: String!, language: String!): [GenericPage!]!
   newsArticles(hostname: String!, language: String!): [NewsArticle!]!
   newsArticle(hostname: String!, slug: String!, language: String!): NewsArticle
-  pagePreview(contentType: String!, token: String!): GenericPagePreviewNewsArticlePreview
+  pagePreview(
+    contentType: String!
+    token: String!
+  ): GenericPagePreviewNewsArticlePreview
   invitationLetterDocument(id: ID!): InvitationLetterDocument
   mediaPartnershipBoard(conferenceId: ID!): MediaPartnershipBoard!
 }
@@ -1143,7 +1240,12 @@ input RequestInvitationLetterInput {
   dateOfBirth: Date!
 }
 
-union RequestInvitationLetterResult = InvitationLetterRequest | RequestInvitationLetterErrors | NoAdmissionTicket | InvitationLetterAlreadyRequested | FormNotAvailable
+union RequestInvitationLetterResult =
+  | InvitationLetterRequest
+  | RequestInvitationLetterErrors
+  | NoAdmissionTicket
+  | InvitationLetterAlreadyRequested
+  | FormNotAvailable
 
 union RequestResetPasswordResult = OperationSuccess
 
@@ -1210,7 +1312,9 @@ type ScheduleInvitationNotFound {
   message: String!
 }
 
-union ScheduleInvitationNotFoundScheduleInvitation = ScheduleInvitationNotFound | ScheduleInvitation
+union ScheduleInvitationNotFoundScheduleInvitation =
+  | ScheduleInvitationNotFound
+  | ScheduleInvitation
 
 enum ScheduleInvitationOption {
   NO_ANSWER
@@ -1346,7 +1450,9 @@ input SendMediaPartnerInvitationInput {
   id: ID!
 }
 
-union SendMediaPartnerInvitationResult = MediaPartnershipBoard | SendMediaPartnerInvitationError
+union SendMediaPartnerInvitationResult =
+  | MediaPartnershipBoard
+  | SendMediaPartnerInvitationError
 
 input SendSponsorLeadInput {
   fullname: String!
@@ -1391,6 +1497,7 @@ input SendSubmissionInput {
   topic: ID = null
   tags: [ID!]! = []
   doNotRecord: Boolean! = false
+  coSpeakerEmails: [String!]! = []
 }
 
 union SendSubmissionOutput = Submission | SendSubmissionErrors
@@ -1429,6 +1536,7 @@ type Sendsubmissionerrors {
   tags: [String!]!
   shortSocialSummary: [String!]!
   materials: [ProposalMaterialErrors!]!
+  coSpeakerEmails: [String!]!
   speakerBio: [String!]!
   speakerPhoto: [String!]!
   speakerWebsite: [String!]!
@@ -1578,6 +1686,8 @@ type Submission {
   elevatorPitch(language: String!): String
   abstract(language: String!): String
   speaker: SubmissionSpeaker
+  coSpeakers: [SubmissionSpeaker!]
+  coSpeakerEmails: [String!]
   id: ID!
   canEdit: Boolean!
   myVote: VoteType
@@ -1626,7 +1736,9 @@ input SubscribeToNewsletterInput {
   conferenceCode: String!
 }
 
-union SubscribeToNewsletterOutput = NewsletterSubscribeResult | SubscribeToNewsletterErrors
+union SubscribeToNewsletterOutput =
+  | NewsletterSubscribeResult
+  | SubscribeToNewsletterErrors
 
 union SubscribeUserResult = CheckoutSession | AlreadySubscribed
 
@@ -1685,7 +1797,9 @@ enum TicketType {
   SOCIAL_EVENT
 }
 
-"""Time (isoformat)"""
+"""
+Time (isoformat)
+"""
 scalar Time
 
 type Topic {
@@ -1704,7 +1818,10 @@ input UpdateAttendeeTicketInput {
   answers: [AnswerInput!] = null
 }
 
-union UpdateAttendeeTicketResult = TicketReassigned | AttendeeTicket | UpdateAttendeeTicketErrors
+union UpdateAttendeeTicketResult =
+  | TicketReassigned
+  | AttendeeTicket
+  | UpdateAttendeeTicketErrors
 
 input UpdateBadgeScanInput {
   id: String!
@@ -1758,7 +1875,10 @@ input UpdateInvitationLetterDocumentPageLayoutInput {
   margin: String!
 }
 
-union UpdateInvitationLetterDocumentResult = InvitationLetterDocument | InvitationLetterDocumentNotEditable | NotFound
+union UpdateInvitationLetterDocumentResult =
+  | InvitationLetterDocument
+  | InvitationLetterDocumentNotEditable
+  | NotFound
 
 input UpdateInvitationLetterDocumentRunningPartInput {
   content: String!
@@ -1842,6 +1962,7 @@ input UpdateSubmissionInput {
   tags: [ID!] = null
   materials: [SubmissionMaterialInput!]! = []
   doNotRecord: Boolean! = false
+  coSpeakerEmails: [String!] = null
 }
 
 union UpdateSubmissionOutput = Submission | SendSubmissionErrors

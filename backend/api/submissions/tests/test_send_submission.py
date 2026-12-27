@@ -13,6 +13,7 @@ from pytest import mark
 from participants.models import Participant
 from submissions.models import Submission, SubmissionTag, SubmissionType
 from submissions.tests.factories import SubmissionFactory, SubmissionTypeFactory
+from users.tests.factories import UserFactory
 
 pytestmark = mark.django_db
 
@@ -130,6 +131,7 @@ def _submit_proposal(client, conference, submission, **kwargs):
                             validationSpeakerLinkedinUrl: speakerLinkedinUrl
                             validationSpeakerFacebookUrl: speakerFacebookUrl
                             validationSpeakerMastodonHandle: speakerMastodonHandle
+                            validationCoSpeakerEmails: coSpeakerEmails
                             nonFieldErrors
                         }
                     }
@@ -1310,3 +1312,86 @@ def test_submit_talk_with_do_not_record_true(graphql_client, user):
 
     talk = Submission.objects.get_by_hashid(resp["data"]["sendSubmission"]["id"])
     assert talk.do_not_record is True
+
+
+def test_submit_talk_with_co_speakers(
+    graphql_client, user, django_capture_on_commit_callbacks, mocker, sent_emails
+):
+    mocker.patch("api.submissions.mutations.notify_new_cfp_submission")
+    mocker.patch("notifications.tasks.send_pending_email.delay")
+    graphql_client.force_login(user)
+    conference = ConferenceFactory(
+        topics=("my-topic",),
+        languages=("en",),
+        submission_types=("talk",),
+        active_cfp=True,
+        durations=("50",),
+        audience_levels=("Beginner",),
+    )
+    EmailTemplateFactory(
+        conference=conference,
+        identifier=EmailTemplateIdentifier.proposal_received_confirmation,
+    )
+    EmailTemplateFactory(
+        conference=conference,
+        identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
+    )
+    existing_user = UserFactory(email="co-speaker@example.org")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        resp, _ = _submit_talk(
+            graphql_client,
+            conference,
+            coSpeakerEmails=["Co-Speaker@example.org", " new@example.org "],
+        )
+
+    talk = Submission.objects.get_by_hashid(resp["data"]["sendSubmission"]["id"])
+    assert [(c.email, c.user_id) for c in talk.co_speakers.all()] == [
+        ("co-speaker@example.org", existing_user.id),
+        ("new@example.org", None),
+    ]
+    co_speaker_emails = sent_emails().filter(
+        email_template__identifier=EmailTemplateIdentifier.proposal_co_speaker_added
+    )
+    assert sorted(
+        (email.recipient_email, email.placeholders["has_account"])
+        for email in co_speaker_emails
+    ) == [("co-speaker@example.org", True), ("new@example.org", False)]
+
+
+@mark.parametrize(
+    ("co_speaker_emails", "expected_error"),
+    [
+        (
+            [f"user{index}@example.org" for index in range(4)],
+            "You can only add up to 3 co-speakers",
+        ),
+        (["not-an-email"], "not-an-email: Invalid email"),
+        (["Simulated@User.it"], "You cannot add yourself as a co-speaker"),
+        (
+            ["same@example.org", "SAME@example.org"],
+            "SAME@example.org: Added more than once",
+        ),
+    ],
+)
+def test_submit_talk_with_invalid_co_speakers_fails(
+    graphql_client, user, co_speaker_emails, expected_error
+):
+    graphql_client.force_login(user)
+    conference = ConferenceFactory(
+        topics=("my-topic",),
+        languages=("en",),
+        submission_types=("talk",),
+        active_cfp=True,
+        durations=("50",),
+        audience_levels=("Beginner",),
+    )
+
+    resp, _ = _submit_talk(
+        graphql_client, conference, coSpeakerEmails=co_speaker_emails
+    )
+
+    assert resp["data"]["sendSubmission"]["errors"]["validationCoSpeakerEmails"] == [
+        expected_error
+    ]
+    assert not Submission.objects.exists()

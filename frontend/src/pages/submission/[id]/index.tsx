@@ -77,7 +77,11 @@ export const SubmissionPage = () => {
         topic={submission.topic?.name}
         startTime={null}
         endTime={null}
-        speakers={submission?.speaker ? [submission.speaker] : null}
+        speakers={
+          submission?.speaker
+            ? [submission.speaker, ...(submission.coSpeakers ?? [])]
+            : null
+        }
         bookable={false}
         spacesLeft={0}
         materials={submission?.materials}

@@ -1,6 +1,7 @@
 import pytest
 from users.models import User
 
+from submissions.tests.factories import SubmissionCoSpeakerFactory
 from users.tests.factories import UserFactory
 
 
@@ -258,3 +259,28 @@ def test_register_password_should_be_at_least_8_chars(graphql_client):
     assert response["data"]["register"]["errors"]["password"] == [
         "Password must be at least 8 characters"
     ]
+
+
+def test_register_links_pending_co_speaker_invitations(graphql_client):
+    pending = SubmissionCoSpeakerFactory(user=None, email="new@email.it")
+    other_pending = SubmissionCoSpeakerFactory(user=None, email="other@email.it")
+
+    graphql_client.query(
+        """mutation($input: RegisterInput!) {
+            register(input: $input) {
+                __typename
+            }
+        }""",
+        variables={
+            "input": {
+                "email": "New@email.it",
+                "password": "testtesttest",
+                "fullname": "Fullname",
+            }
+        },
+    )
+
+    pending.refresh_from_db()
+    other_pending.refresh_from_db()
+    assert pending.user.email == "new@email.it"
+    assert other_pending.user is None

@@ -1,3 +1,7 @@
+from urllib.parse import urljoin
+
+from django.conf import settings
+
 from notifications.models import EmailTemplate, EmailTemplateIdentifier
 from integrations import slack
 from grants.tasks import get_name
@@ -120,3 +124,42 @@ def send_proposal_in_waiting_list_email(proposal_id):
     )
 
     logger.info("Sending email to speaker in waiting list for proposal %s", proposal.id)
+
+
+@app.task
+def send_co_speaker_added_email(*, co_speaker_id):
+    from submissions.models import SubmissionCoSpeaker
+
+    co_speaker = (
+        SubmissionCoSpeaker.objects.select_related(
+            "submission__conference", "submission__speaker", "user"
+        )
+        .filter(id=co_speaker_id)
+        .first()
+    )
+
+    if not co_speaker:
+        return
+
+    proposal = co_speaker.submission
+    conference = proposal.conference
+    language_code = proposal.languages.first().code
+
+    email_template = EmailTemplate.objects.for_conference(conference).get_by_identifier(
+        EmailTemplateIdentifier.proposal_co_speaker_added
+    )
+    email_template.send_email(
+        recipient=co_speaker.user,
+        recipient_email=None if co_speaker.user else co_speaker.email,
+        placeholders={
+            "conference_name": conference.name.localize(language_code),
+            "user_name": get_name(co_speaker.user, "there"),
+            "speaker_name": get_name(proposal.speaker),
+            "proposal_title": proposal.title.localize(language_code),
+            "proposal_url": urljoin(
+                settings.FRONTEND_URL, f"/submission/{proposal.hashid}"
+            ),
+            "has_account": co_speaker.user is not None,
+            "signup_url": urljoin(settings.FRONTEND_URL, "/signup"),
+        },
+    )

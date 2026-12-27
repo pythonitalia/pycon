@@ -41,19 +41,26 @@ query Submission($id: ID!, $language: String!) {
       fileMimeType
     }
     speaker {
-      id
-      fullName
-      participant {
-        id
-        photo
-        bio
-        twitterHandle
-        instagramHandle
-        linkedinUrl
-        facebookUrl
-        mastodonHandle
-        website
-      }
+      ...SubmissionPageSpeaker
     }
+    coSpeakers {
+      ...SubmissionPageSpeaker
+    }
+  }
+}
+
+fragment SubmissionPageSpeaker on SubmissionSpeaker {
+  id
+  fullName
+  participant {
+    id
+    photo
+    bio
+    twitterHandle
+    instagramHandle
+    linkedinUrl
+    facebookUrl
+    mastodonHandle
+    website
   }
 }

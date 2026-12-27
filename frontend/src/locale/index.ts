@@ -1041,6 +1041,13 @@ If this new timing doesn't work for you, please don't hesitate to let us know be
     "cfp.materials.description":
       "Use this section to upload the slides or other materials you want to share with other attendees. Up to 3 files/urls are allowed.",
 
+    "cfp.coSpeakers.title": "Co-speakers",
+    "cfp.coSpeakers.description":
+      "Presenting with someone else? Add up to {max} co-speakers by email. We will email them to let them know, and if they don't have an account yet we will ask them to sign up with that email.",
+    "cfp.coSpeakers.emailPlaceholder": "co-speaker@example.com",
+    "cfp.coSpeakers.add": "Add co-speaker",
+    "cfp.coSpeakers.remove": "X",
+
     "talk.bookToAttend":
       "This event has limited capacity, you need to book a seat to attend.",
     "talk.bookCta": "Book now",
@@ -2368,6 +2375,12 @@ Clicca sulla casella per cambiare. Se lasciato vuoto, presumeremo che tu sia dis
     "cfp.materials.addURL": "URL",
     "cfp.materials.add": "Aggiungi",
     "cfp.materials.remove": "X",
+    "cfp.coSpeakers.title": "Co-speaker",
+    "cfp.coSpeakers.description":
+      "Presenti con qualcun altro? Aggiungi fino a {max} co-speaker tramite email. Gli invieremo un'email per avvisarli e, se non hanno ancora un account, gli chiederemo di registrarsi con quell'email.",
+    "cfp.coSpeakers.emailPlaceholder": "co-speaker@example.com",
+    "cfp.coSpeakers.add": "Aggiungi co-speaker",
+    "cfp.coSpeakers.remove": "X",
     "fileInput.currentFile": "File attuale: {name}",
 
     "cfp.doNotRecordLabel": "Non registrare",
