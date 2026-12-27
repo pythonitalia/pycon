@@ -37,6 +37,12 @@ module "pycon_frontend" {
   server_ip = module.cluster.server_ip
   cf_domain_name = module.cluster.cf_domain_name
   cf_hosted_zone_id = module.cluster.cf_hosted_zone_id
+  vpc_id = module.vpc.vpc_id
+  public_subnets_ids = module.vpc.public_subnets_ids
+  server_security_group_id = module.cluster.security_group_id
+  certificate_arn = module.cluster.certificate_arn
+  web_function_enabled = local.frontend_web_function_enabled
+  web_function_code_bucket_name = one(aws_s3_bucket.frontend_code[*].bucket)
 }
 
 module "resonate" {

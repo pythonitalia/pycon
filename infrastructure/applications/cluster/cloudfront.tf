@@ -95,3 +95,7 @@ output "cf_domain_name" {
 output "cf_hosted_zone_id" {
   value = aws_cloudfront_distribution.application.hosted_zone_id
 }
+
+output "certificate_arn" {
+  value = data.aws_acm_certificate.cert.arn
+}
