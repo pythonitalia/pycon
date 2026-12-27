@@ -1379,6 +1379,7 @@ TOO_LONG_EMAIL = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 63}.org"
             "You can only add up to 3 co-speakers",
         ),
         (["not-an-email"], "not-an-email: Invalid email"),
+        ([" "], " : Invalid email"),
         ([TOO_LONG_EMAIL], f"{TOO_LONG_EMAIL}: Invalid email"),
         (["Simulated@User.it"], "You cannot add yourself as a co-speaker"),
         (

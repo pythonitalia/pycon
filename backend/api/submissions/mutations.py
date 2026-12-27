@@ -137,7 +137,7 @@ class BaseSubmissionInput:
             normalized_email = email.strip().lower()
 
             try:
-                email_field.run_validators(normalized_email)
+                email_field.clean(normalized_email, None)
             except ValidationError:
                 errors.add_error("co_speaker_emails", f"{email}: Invalid email")
                 continue

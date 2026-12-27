@@ -338,6 +338,46 @@ def test_update_submission_co_speakers(
     assert notified_emails == expected_notified_emails
 
 
+def test_update_submission_failure_keeps_co_speakers(graphql_client, user, mocker):
+    mocker.patch.object(
+        Participant.objects, "update_or_create", side_effect=RuntimeError
+    )
+    conference = ConferenceFactory(
+        topics=("life",),
+        languages=("en",),
+        durations=("10",),
+        active_cfp=True,
+        audience_levels=("adult",),
+        submission_types=("talk",),
+    )
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["en"],
+        conference=conference,
+    )
+    SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="kept@example.org"
+    )
+
+    graphql_client.force_login(user)
+
+    response = _update_submission(
+        graphql_client,
+        submission=submission,
+        new_co_speaker_emails=["added@example.org"],
+        omit_tags=True,
+    )
+
+    assert response["errors"]
+    assert list(submission.co_speakers.values_list("email", flat=True)) == [
+        "kept@example.org"
+    ]
+
+
 def test_update_submission_with_materials(graphql_client, user):
     conference = ConferenceFactory(
         topics=("life", "diy"),
