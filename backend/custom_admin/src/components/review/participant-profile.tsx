@@ -1,4 +1,6 @@
-import { Flex, Link, Text } from "@radix-ui/themes";
+import { Flex, Text } from "@radix-ui/themes";
+import { ExternalLink } from "./external-link";
+import { isEmpty } from "./facts";
 import type { ReviewParticipantFieldsFragment } from "./review.generated";
 import { ClampedText } from "./text-section";
 
@@ -19,7 +21,7 @@ export const ParticipantProfile = ({ participant }: Props) => {
     ],
     ["LinkedIn", participant.linkedinUrl],
     ["Facebook", participant.facebookUrl],
-  ].filter((social): social is [string, string] => Boolean(social[1]));
+  ].filter((social): social is [string, string] => !isEmpty(social[1]));
 
   return (
     <>
@@ -28,15 +30,9 @@ export const ParticipantProfile = ({ participant }: Props) => {
       {(socialLinks.length > 0 || participant.mastodonHandle) && (
         <Flex gap="3" wrap="wrap" align="center">
           {socialLinks.map(([label, url]) => (
-            <Link
-              key={label}
-              size="2"
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <ExternalLink key={label} size="2" href={url}>
               {label}
-            </Link>
+            </ExternalLink>
           ))}
           {participant.mastodonHandle && (
             <Text size="2" color="gray">

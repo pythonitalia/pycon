@@ -9,6 +9,7 @@ import {
   TextArea,
 } from "@radix-ui/themes";
 import { useLayoutEffect, useRef, useState } from "react";
+import { COMMENT_BOX_MAX_WIDTH } from "./constants";
 import type { ReviewItemKind } from "./item-kinds";
 import {
   type ReviewItemFieldsFragment,
@@ -226,7 +227,7 @@ const CommentBox = ({
   value: string;
   onChange: (value: string) => void;
 }) => (
-  <Box flexGrow="1" maxWidth="480px">
+  <Box flexGrow="1" maxWidth={COMMENT_BOX_MAX_WIDTH}>
     <TextArea
       rows={1}
       placeholder={placeholder}

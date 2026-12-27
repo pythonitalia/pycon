@@ -1,5 +1,6 @@
 import { Box, Button, Flex, Separator, Text } from "@radix-ui/themes";
 import { useLayoutEffect, useRef, useState } from "react";
+import { CLAMPED_TEXT_LINES } from "./constants";
 import { Disclosure, SectionLabel } from "./section";
 
 type Props = {
@@ -58,7 +59,7 @@ export const ClampedText = ({ text }: { text: string }) => {
         as="p"
         size="2"
         color="gray"
-        className={`whitespace-pre-wrap ${expanded ? "" : "line-clamp-4"}`}
+        className={`whitespace-pre-wrap ${expanded ? "" : `line-clamp-${CLAMPED_TEXT_LINES}`}`}
       >
         {text}
       </Text>

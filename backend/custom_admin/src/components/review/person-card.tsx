@@ -1,5 +1,6 @@
 import { Avatar, Button, Flex, Heading, Text } from "@radix-ui/themes";
 import { CollapsibleCard } from "./collapsible-card";
+import { ExternalLink } from "./external-link";
 
 type Props = {
   name: string;
@@ -44,9 +45,7 @@ export const PersonCard = ({
           </Flex>
           {editUrl && (
             <Button asChild size="1" variant="ghost" color="gray">
-              <a href={editUrl} target="_blank" rel="noreferrer">
-                Edit ↗
-              </a>
+              <ExternalLink href={editUrl}>Edit ↗</ExternalLink>
             </Button>
           )}
         </Flex>

@@ -10,6 +10,7 @@ import {
 } from "@radix-ui/themes";
 import { Suspense, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { TOAST_DURATION_MS } from "./constants";
 import { itemKindFor } from "./item-kinds";
 import { ItemReview } from "./item-review";
 import { useNavActionsSlot } from "./nav";
@@ -99,7 +100,7 @@ const ReviewScreenContent = () => {
     if (!toast) {
       return;
     }
-    const timeout = setTimeout(() => setToast(null), 3000);
+    const timeout = setTimeout(() => setToast(null), TOAST_DURATION_MS);
     return () => clearTimeout(timeout);
   }, [toast]);
 

@@ -1,9 +1,10 @@
 import { DataList, Heading } from "@radix-ui/themes";
 import { CollapsibleCard } from "./collapsible-card";
+import { FACT_LABEL_MIN_WIDTH } from "./constants";
 
 export type Fact = [label: string, value: React.ReactNode];
 
-const isEmpty = (value: React.ReactNode) =>
+export const isEmpty = (value: React.ReactNode) =>
   value === null || value === undefined || value === "";
 
 export const yesNo = (value: boolean) => (value ? "Yes" : "No");
@@ -18,7 +19,7 @@ export const FactList = ({ facts }: { facts: Fact[] }) => {
     <DataList.Root size="2">
       {shown.map(([label, value]) => (
         <DataList.Item key={label}>
-          <DataList.Label minWidth="140px">{label}</DataList.Label>
+          <DataList.Label minWidth={FACT_LABEL_MIN_WIDTH}>{label}</DataList.Label>
           <DataList.Value>{value}</DataList.Value>
         </DataList.Item>
       ))}

@@ -1,4 +1,5 @@
 import { Flex, Link, Text } from "@radix-ui/themes";
+import { ExternalLink } from "./external-link";
 import { SectionLabel } from "./section";
 
 export type RelatedItem = {
@@ -22,15 +23,16 @@ export const RelatedList = ({ label, items, empty }: Props) => (
         {empty}
       </Text>
     )}
-    {items.map((item) => (
-      <Link
-        key={item.key}
-        size="2"
-        href={item.href}
-        {...(item.newTab && { target: "_blank", rel: "noreferrer" })}
-      >
-        {item.title}
-      </Link>
-    ))}
+    {items.map((item) =>
+      item.newTab ? (
+        <ExternalLink key={item.key} size="2" href={item.href}>
+          {item.title}
+        </ExternalLink>
+      ) : (
+        <Link key={item.key} size="2" href={item.href}>
+          {item.title}
+        </Link>
+      ),
+    )}
   </Flex>
 );

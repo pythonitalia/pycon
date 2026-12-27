@@ -1,4 +1,5 @@
 import { Badge, Button, Flex, Grid, Heading } from "@radix-ui/themes";
+import { ExternalLink } from "./external-link";
 
 type Props = {
   main: React.ReactNode;
@@ -66,9 +67,9 @@ export const ItemHeader = ({ title, badges, links }: HeaderProps) => {
               variant="ghost"
               color="gray"
             >
-              <a href={link.href} target="_blank" rel="noreferrer">
+              <ExternalLink href={link.href}>
                 {link.label} ↗
-              </a>
+              </ExternalLink>
             </Button>
           ))}
         </Flex>

@@ -1,4 +1,5 @@
-import { Link, Separator } from "@radix-ui/themes";
+import { Separator } from "@radix-ui/themes";
+import { ExternalLink } from "./external-link";
 import { FactList } from "./facts";
 import { ParticipantProfile } from "./participant-profile";
 import { PersonCard } from "./person-card";
@@ -30,25 +31,17 @@ export const SpeakerCard = ({ speaker }: Props) => {
           [
             "Previous talk",
             speaker.previousTalkVideo && (
-              <Link
-                href={speaker.previousTalkVideo}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <ExternalLink href={speaker.previousTalkVideo}>
                 Watch video
-              </Link>
+              </ExternalLink>
             ),
           ],
           [
             "Grant",
             speaker.grant ? (
-              <Link
-                href={speaker.grant.adminUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <ExternalLink href={speaker.grant.adminUrl}>
                 {speaker.grant.status}
-              </Link>
+              </ExternalLink>
             ) : (
               "Not requested"
             ),
