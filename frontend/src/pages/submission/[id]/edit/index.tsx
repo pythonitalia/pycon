@@ -15,6 +15,8 @@ import {
 import { prefetchSharedQueries } from "~/helpers/prefetch";
 import { useCurrentLanguage } from "~/locale/context";
 import {
+  ParticipantDataDocument,
+  type ParticipantDataQuery,
   queryCfpForm,
   queryGetSubmission,
   queryIsCfpOpen,
@@ -43,6 +45,32 @@ export const EditSubmissionPage = () => {
 
   const onSubmit = async (input: CfpFormFields) => {
     const response = await updateSubmission({
+      update(cache, { data: updateData }) {
+        if (updateData?.mutationOp.__typename !== "Submission") {
+          return;
+        }
+
+        const participantQuery = cache.readQuery<ParticipantDataQuery>({
+          query: ParticipantDataDocument,
+          variables: { conference: code },
+        });
+
+        if (participantQuery?.me?.participant) {
+          cache.writeQuery<ParticipantDataQuery>({
+            query: ParticipantDataDocument,
+            variables: { conference: code },
+            data: {
+              me: {
+                ...participantQuery.me,
+                participant: {
+                  ...participantQuery.me.participant,
+                  speakerAvailabilities: input.speakerAvailabilities,
+                },
+              },
+            },
+          });
+        }
+      },
       variables: {
         input: {
           instance: id!,

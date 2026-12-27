@@ -5,6 +5,8 @@ import { useRouter } from "next/router";
 import { CfpForm, type CfpFormFields } from "~/components/cfp-form";
 import { useCurrentLanguage } from "~/locale/context";
 import {
+  ParticipantDataDocument,
+  type ParticipantDataQuery,
   type SendSubmissionMutation,
   readMeSubmissionsQueryCache,
   useSendSubmissionMutation,
@@ -16,35 +18,8 @@ export const CfpSendSubmission = () => {
   const router = useRouter();
   const language = useCurrentLanguage();
 
-  const [sendSubmission, { loading, error, data }] = useSendSubmissionMutation({
-    update(cache, { data: updateData }) {
-      const query = readMeSubmissionsQueryCache<SendSubmissionMutation>({
-        cache,
-        variables: {
-          conference: code,
-          language,
-        },
-      });
-
-      if (!query || updateData?.mutationOp.__typename !== "Submission") {
-        return;
-      }
-
-      writeMeSubmissionsQueryCache<SendSubmissionMutation>({
-        cache,
-        variables: {
-          conference: code,
-          language,
-        },
-        data: {
-          me: {
-            ...query.me,
-            submissions: [...query.me.submissions, updateData!.mutationOp],
-          },
-        },
-      });
-    },
-  });
+  const [sendSubmission, { loading, error, data }] =
+    useSendSubmissionMutation();
 
   const onSubmit = async (input: CfpFormFields) => {
     if (loading) {
@@ -52,6 +27,56 @@ export const CfpSendSubmission = () => {
     }
 
     const response = await sendSubmission({
+      update(cache, { data: updateData }) {
+        if (updateData?.mutationOp.__typename !== "Submission") {
+          return;
+        }
+
+        const query = readMeSubmissionsQueryCache<SendSubmissionMutation>({
+          cache,
+          variables: {
+            conference: code,
+            language,
+          },
+        });
+
+        if (query) {
+          writeMeSubmissionsQueryCache<SendSubmissionMutation>({
+            cache,
+            variables: {
+              conference: code,
+              language,
+            },
+            data: {
+              me: {
+                ...query.me,
+                submissions: [...query.me.submissions, updateData.mutationOp],
+              },
+            },
+          });
+        }
+
+        const participantQuery = cache.readQuery<ParticipantDataQuery>({
+          query: ParticipantDataDocument,
+          variables: { conference: code },
+        });
+
+        if (participantQuery?.me?.participant) {
+          cache.writeQuery<ParticipantDataQuery>({
+            query: ParticipantDataDocument,
+            variables: { conference: code },
+            data: {
+              me: {
+                ...participantQuery.me,
+                participant: {
+                  ...participantQuery.me.participant,
+                  speakerAvailabilities: input.speakerAvailabilities,
+                },
+              },
+            },
+          });
+        }
+      },
       variables: {
         input: {
           conference: code,

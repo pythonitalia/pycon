@@ -28,7 +28,14 @@ import {
   PublicProfileCard,
 } from "../public-profile-card";
 import { AboutYouSection } from "./about-you-section";
-import { AvailabilitySection } from "./availability-section";
+import {
+  type AvailabilityChoice,
+  AvailabilitySection,
+  type SpeakerAvailabilities,
+  getAvailabilitySlotKeys,
+  normalizeSpeakerAvailabilities,
+  updateSpeakerAvailability,
+} from "./availability-section";
 import { MaterialsSection } from "./materials-section";
 import { ProposalSection } from "./proposal-section";
 
@@ -70,7 +77,7 @@ export type CfpFormFields = ParticipantFormFields & {
   previousTalkVideo: string;
   shortSocialSummary: string;
   acceptedPrivacyPolicy: boolean;
-  speakerAvailabilities: { [time: number]: null | string };
+  speakerAvailabilities: SpeakerAvailabilities;
   materials: any[];
   doNotRecord: boolean;
 };
@@ -172,6 +179,13 @@ export const CfpForm = ({
     },
   });
 
+  const validAvailabilityKeys = conferenceData?.conference
+    ? getAvailabilitySlotKeys(
+        conferenceData.conference.start,
+        conferenceData.conference.end,
+      )
+    : undefined;
+
   const submitSubmission = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -208,7 +222,10 @@ export const CfpForm = ({
         formState.values.participantPhoto ??
         participantData.me.participant?.photoId,
       acceptedPrivacyPolicy: formState.values.acceptedPrivacyPolicy,
-      speakerAvailabilities: formState.values.speakerAvailabilities,
+      speakerAvailabilities: normalizeSpeakerAvailabilities(
+        formState.values.speakerAvailabilities,
+        validAvailabilityKeys,
+      ),
       materials: formState.values.materials,
       doNotRecord: formState.values.doNotRecord,
     });
@@ -311,7 +328,10 @@ export const CfpForm = ({
       );
       formState.setField(
         "speakerAvailabilities",
-        participantData.me.participant.speakerAvailabilities,
+        normalizeSpeakerAvailabilities(
+          participantData.me.participant.speakerAvailabilities,
+          validAvailabilityKeys,
+        ),
       );
     }
   }, []);
@@ -324,11 +344,15 @@ export const CfpForm = ({
       submissionData!.mutationOp.errors[key]) ||
     [];
 
-  const onChangeAvailability = (date, choice) => {
-    formState.setField("speakerAvailabilities", {
-      ...formState.values.speakerAvailabilities,
-      [date]: choice,
-    });
+  const onChangeAvailability = (date: string, choice: AvailabilityChoice) => {
+    formState.setField(
+      "speakerAvailabilities",
+      updateSpeakerAvailability(
+        formState.values.speakerAvailabilities,
+        date,
+        choice,
+      ),
+    );
   };
 
   return (
