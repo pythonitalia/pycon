@@ -20,6 +20,8 @@ from submissions.models import ProposalMaterial, Submission
 
 pytestmark = mark.django_db
 
+_UNSET = object()
+
 
 def _update_submission(
     graphql_client,
@@ -45,10 +47,11 @@ def _update_submission(
     new_speaker_linkedin_url="",
     new_speaker_facebook_url="",
     new_speaker_mastodon_handle="",
-    new_speaker_availabilities=None,
+    new_speaker_availabilities=_UNSET,
     new_materials=None,
     new_do_not_record=None,
     omit_tags=False,
+    omit_speaker_availabilities=False,
 ):
     new_topic = new_topic or submission.topic
     new_audience = new_audience or submission.audience_level
@@ -60,7 +63,8 @@ def _update_submission(
     new_abstract = new_abstract or {"en": "abstract here"}
     short_social_summary = new_short_social_summary or ""
     new_speaker_photo = new_speaker_photo or FileFactory().id
-    new_speaker_availabilities = new_speaker_availabilities or {}
+    if new_speaker_availabilities is _UNSET:
+        new_speaker_availabilities = {}
     new_materials = new_materials or []
     new_do_not_record = new_do_not_record or submission.do_not_record
 
@@ -172,7 +176,11 @@ def _update_submission(
                 "speakerLinkedinUrl": new_speaker_linkedin_url,
                 "speakerFacebookUrl": new_speaker_facebook_url,
                 "speakerMastodonHandle": new_speaker_mastodon_handle,
-                "speakerAvailabilities": new_speaker_availabilities,
+                **(
+                    {}
+                    if omit_speaker_availabilities
+                    else {"speakerAvailabilities": new_speaker_availabilities}
+                ),
                 "materials": new_materials,
                 "doNotRecord": new_do_not_record,
             }
@@ -850,6 +858,58 @@ def test_update_submission_speaker_availabilities(graphql_client, user):
         "2023-12-12@am": "preferred",
         "2023-12-13@am": None,
     }
+
+
+@pytest.mark.parametrize(
+    "availability_kwargs",
+    [
+        {"new_speaker_availabilities": None},
+        {"new_speaker_availabilities": {}},
+        {"omit_speaker_availabilities": True},
+    ],
+)
+def test_update_submission_clears_speaker_availabilities_on_null_empty_or_omitted(
+    graphql_client, user, availability_kwargs
+):
+    conference = ConferenceFactory(
+        topics=("life", "diy"),
+        languages=("it", "en"),
+        durations=("10", "20"),
+        active_cfp=True,
+        audience_levels=("adult", "senior"),
+        submission_types=("talk", "workshop"),
+    )
+
+    Participant.objects.create(
+        conference=conference,
+        user=user,
+        bio="bio",
+        speaker_availabilities={"2023-12-10@am": "preferred"},
+    )
+
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["it"],
+        tags=["python", "ml"],
+        conference=conference,
+        speaker_level=Submission.SPEAKER_LEVELS.intermediate,
+    )
+
+    graphql_client.force_login(user)
+
+    response = _update_submission(
+        graphql_client,
+        submission=submission,
+        **availability_kwargs,
+    )
+
+    assert response["data"]["updateSubmission"]["__typename"] == "Submission"
+    participant = Participant.objects.get(conference=conference, user=user)
+    assert participant.speaker_availabilities == {}
 
 
 def test_update_submission_with_invalid_facebook_social_url(graphql_client, user):
