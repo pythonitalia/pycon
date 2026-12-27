@@ -59,7 +59,7 @@ export const SpeakerCard = ({ speaker }: Props) => {
         items={speaker.otherProposals.map((other) => ({
           key: other.id,
           title: other.title,
-          href: itemUrl(startUrl, other.id),
+          href: itemUrl(startUrl, other.id) + window.location.search,
         }))}
         empty="No other proposals."
       />
