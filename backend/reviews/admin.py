@@ -519,13 +519,13 @@ class ReviewSessionAdmin(ConferencePermissionMixin, admin.ModelAdmin):
                 for screen in REVIEW_SCREENS
                 if screen != SHORTLIST or review_session.can_see_shortlist_screen
             ],
-            breadcrumbs=self._build_screen_breadcrumbs(review_session, REVIEW),
+            breadcrumbs=self._build_review_breadcrumbs(review_session),
             title=REVIEW.title,
         )
         return TemplateResponse(request, "astro/review.html", context)
 
-    def _build_screen_breadcrumbs(
-        self, review_session: ReviewSession, screen: "ReviewScreen"
+    def _build_review_breadcrumbs(
+        self, review_session: ReviewSession
     ) -> list[dict[str, str | None]]:
         return [
             {
@@ -542,5 +542,5 @@ class ReviewSessionAdmin(ConferencePermissionMixin, admin.ModelAdmin):
                     "admin:reviews_reviewsession_change", args=[review_session.id]
                 ),
             },
-            {"title": screen.title, "url": None},
+            {"title": REVIEW.title, "url": None},
         ]

@@ -1,5 +1,5 @@
 import { Card, Flex } from "@radix-ui/themes";
-import { Disclosure } from "./section";
+import { Disclosure } from "./disclosure";
 import { useIsWide } from "./use-is-wide";
 
 type Props = {

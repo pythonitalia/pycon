@@ -67,9 +67,7 @@ export const ItemHeader = ({ title, badges, links }: HeaderProps) => {
               variant="ghost"
               color="gray"
             >
-              <ExternalLink href={link.href}>
-                {link.label} ↗
-              </ExternalLink>
+              <ExternalLink href={link.href}>{link.label} ↗</ExternalLink>
             </Button>
           ))}
         </Flex>

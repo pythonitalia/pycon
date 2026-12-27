@@ -1,16 +1,7 @@
 import { type ApolloClient, useApolloClient } from "@apollo/client";
-import {
-  Box,
-  Button,
-  Callout,
-  Flex,
-  Link,
-  Spinner,
-  Text,
-} from "@radix-ui/themes";
+import { Box, Callout, Flex, Link, Spinner, Text } from "@radix-ui/themes";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { TOAST_DURATION_MS } from "./constants";
 import { itemKindFor } from "./item-kinds";
 import { ItemReview } from "./item-review";
 import { useNavActionsSlot } from "./nav";
@@ -23,6 +14,9 @@ import {
 import { TagFilter } from "./tag-filter";
 import { readUrlState, writeUrlState } from "./url-state";
 import { useReviewArgs } from "./use-review-args";
+import { PreviousButton } from "./vote-bar";
+
+const TOAST_DURATION_MS = 3000;
 
 export const ReviewScreen = () => (
   <Suspense fallback={<Loading />}>
@@ -61,7 +55,6 @@ const ReviewScreenContent = () => {
 
   useUrlStateSync({
     startUrl,
-    currentId,
     excludeTags,
     history,
     position,
@@ -141,11 +134,7 @@ const ReviewScreenContent = () => {
             </Text>
           )}
           <Flex gap="4">
-            {history.length > 0 && (
-              <Button variant="soft" color="gray" onClick={goBack}>
-                ← Previous
-              </Button>
-            )}
+            {history.length > 0 && <PreviousButton onClick={goBack} />}
             {shortlistUrl && (
               <Link href={shortlistUrl}>Go to the Shortlist</Link>
             )}
@@ -260,14 +249,12 @@ async function queryNextItemId(
 
 function useUrlStateSync({
   startUrl,
-  currentId,
   excludeTags,
   history,
   position,
   loadingNext,
 }: {
   startUrl: string;
-  currentId: string | null;
   excludeTags: string[];
   history: string[];
   position: number;
@@ -280,11 +267,11 @@ function useUrlStateSync({
     }
     writeUrlState({
       startUrl,
-      itemId: currentId,
+      itemId: history[position] ?? null,
       excludeTags,
       seen: history.slice(0, position),
     });
-  }, [startUrl, currentId, excludeTags, history, position, loadingNext]);
+  }, [startUrl, excludeTags, history, position, loadingNext]);
 }
 
 const Loading = () => (

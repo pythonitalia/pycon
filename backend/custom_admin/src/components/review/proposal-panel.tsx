@@ -17,12 +17,18 @@ const TYPE_ICONS: Record<string, string> = {
   keynote: "⭐",
 };
 
+const LANGUAGE_CODES = ["en", "it"] as const;
+
+const titledLanguages = (proposal: ReviewProposalItem) =>
+  LANGUAGE_CODES.filter((code) => proposal.title[code]);
+
+export const proposalTitle = (proposal: ReviewProposalItem) =>
+  proposal.title[titledLanguages(proposal)[0]] ?? "";
+
 type Props = { item: ReviewProposalItem; scoreOptions: ScoreOption[] };
 
 export const ProposalPanel = ({ item: proposal, scoreOptions }: Props) => {
-  const languageVersions = (["en", "it"] as const).filter(
-    (code) => proposal.title[code] !== null,
-  );
+  const languageVersions = titledLanguages(proposal);
   const [firstLanguage] = languageVersions;
 
   return (
@@ -30,7 +36,7 @@ export const ProposalPanel = ({ item: proposal, scoreOptions }: Props) => {
       main={
         <>
           <ItemHeader
-            title={proposal.title[firstLanguage] ?? ""}
+            title={proposalTitle(proposal)}
             badges={[
               {
                 label: `${TYPE_ICONS[proposal.type.toLowerCase()] ?? "📄"} ${proposal.type}`,
@@ -88,15 +94,21 @@ const LanguageVersion = ({
   showLanguage,
   showTitle,
 }: {
-  code: "en" | "it";
+  code: (typeof LANGUAGE_CODES)[number];
   proposal: ReviewProposalItem;
   showLanguage: boolean;
   showTitle: boolean;
 }) => (
   <>
     {showLanguage && (
-      <Text size="1" color="gray" weight="bold" mt={showTitle ? "4" : "0"}>
-        {code === "en" ? "ENGLISH" : "ITALIANO"}
+      <Text
+        size="1"
+        color="gray"
+        weight="bold"
+        mt={showTitle ? "4" : "0"}
+        className="uppercase"
+      >
+        {LANGUAGES[code].name}
       </Text>
     )}
     {showTitle && (

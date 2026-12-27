@@ -3,7 +3,7 @@ import type { ReviewItemKind } from "./item-kinds";
 import { useReviewItemSuspenseQuery } from "./review.generated";
 import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
-import { VoteBar } from "./vote-bar";
+import { PreviousButton, VoteBar } from "./vote-bar";
 
 type Props = {
   itemId: string;
@@ -41,11 +41,7 @@ export const ItemReview = ({
           </Callout.Text>
         </Callout.Root>
         <Flex gap="3">
-          {canGoBack && (
-            <Button variant="soft" color="gray" onClick={onBack}>
-              ← Previous
-            </Button>
-          )}
+          {canGoBack && <PreviousButton onClick={onBack} />}
           <Button variant="soft" onClick={onSkip}>
             Go to the next {kind.noun}
           </Button>

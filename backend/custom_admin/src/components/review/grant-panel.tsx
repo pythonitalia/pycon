@@ -1,7 +1,6 @@
 import { Separator } from "@radix-ui/themes";
 import { FactList, FactsCard, isEmpty, yesNo } from "./facts";
 import { ItemHeader, ItemLayout } from "./item-layout";
-import { ParticipantProfile } from "./participant-profile";
 import { PersonCard } from "./person-card";
 import { RelatedList } from "./related-list";
 import { TextSection } from "./text-section";
@@ -46,15 +45,8 @@ export const GrantPanel = ({ item: grant }: Props) => {
           <PersonCard
             name={grant.fullName}
             details={[grant.nationality, grant.gender, grant.ageGroup]}
-            avatar={{ photoUrl: grant.participant?.photoUrl ?? null }}
-            editUrl={grant.participant?.adminUrl}
+            participant={grant.participant}
           >
-            {grant.participant && (
-              <>
-                <ParticipantProfile participant={grant.participant} />
-                <Separator size="4" />
-              </>
-            )}
             <FactList
               facts={[
                 ["Preferred name", grant.name],

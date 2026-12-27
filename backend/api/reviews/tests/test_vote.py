@@ -10,8 +10,6 @@ MUTATION = """mutation($input: VoteInput!) {
     vote(input: $input) {
         __typename
         ... on ReviewItem { myVote { scoreOptionId comment privateComment } }
-        ... on NotFound { message }
-        ... on VotingClosed { message }
     }
 }"""
 
@@ -139,9 +137,5 @@ def test_vote_when_session_is_not_reviewing(
 
     result = _vote(admin_graphql_api_client, review_session, item, option)
 
-    if can_vote:
-        assert result["__typename"] != "VotingClosed"
-    else:
-        assert result["__typename"] == "VotingClosed"
-        assert result["message"] == "Voting is closed for this session"
+    assert result["__typename"] == ("ReviewProposal" if can_vote else "VotingClosed")
     assert models.UserReview.objects.exists() is can_vote

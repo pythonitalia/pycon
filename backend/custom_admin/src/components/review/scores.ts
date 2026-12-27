@@ -6,3 +6,5 @@ export const scoreColor = (index: number, total: number) =>
       ? 0
       : Math.round((index / (total - 1)) * (SCORE_COLORS.length - 1))
   ];
+
+export const NO_VOTE_LABEL = "⊘ No vote";

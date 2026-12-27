@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { ReviewSessionType } from "../../types";
 import { GrantPanel } from "./grant-panel";
-import { ProposalPanel } from "./proposal-panel";
+import { ProposalPanel, proposalTitle } from "./proposal-panel";
 import type { ReviewItemFieldsFragment } from "./review.generated";
 import type { ReviewGrantItem, ReviewProposalItem, ScoreOption } from "./types";
 
@@ -17,7 +17,7 @@ const proposalKind: ItemKind<ReviewProposalItem> = {
   noun: "proposal",
   commentPlaceholder: "Comment, visible to the other reviewers",
   hasPrivateComment: false,
-  title: (proposal) => proposal.title.en ?? proposal.title.it ?? "",
+  title: proposalTitle,
   Panel: ProposalPanel,
 };
 

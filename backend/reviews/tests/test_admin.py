@@ -1,9 +1,9 @@
+from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
 from django.contrib.admin import AdminSite
 from django.contrib.admin.models import LogEntry
-from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest
 from django.template.response import TemplateResponse
@@ -1041,17 +1041,6 @@ def test_shortlist_shows_abstained_and_counts_scored_votes_only(
     assert "<strong>Scoring Reviewer</strong> voted Absolutely (2)" in content
 
 
-def _make_reviewer(conference: Conference) -> User:
-    user = UserFactory(is_staff=True, is_superuser=False)
-    user.admin_conferences.add(conference)
-    user.user_permissions.add(
-        *Permission.objects.filter(
-            codename__in=["review_reviewsession", "view_submission", "view_grant"]
-        )
-    )
-    return user
-
-
 def _open_review_screen(
     request: HttpRequest, review_session_id: int, item_id: int | None
 ) -> TemplateResponse:
@@ -1063,10 +1052,13 @@ def _open_review_screen(
 
 @pytest.mark.parametrize("item_id", [None, 345], ids=["start", "item"])
 def test_review_screen(
-    rf: RequestFactory, review_session: ReviewSession, item_id: int | None
+    rf: RequestFactory,
+    make_reviewer: Callable[[Conference], User],
+    review_session: ReviewSession,
+    item_id: int | None,
 ) -> None:
     request = rf.get("/")
-    request.user = _make_reviewer(review_session.conference)
+    request.user = make_reviewer(review_session.conference)
 
     response = _open_review_screen(request, review_session.id, item_id)
 
@@ -1097,13 +1089,14 @@ def test_review_screen(
 )
 def test_review_screen_links_the_shortlist_only_when_it_can_be_seen(
     rf: RequestFactory,
+    make_reviewer: Callable[[Conference], User],
     session_type: ReviewSession.SessionType,
     status: ReviewSession.Status,
     screen_ids: list[str],
 ) -> None:
     review_session = ReviewSessionFactory(session_type=session_type, status=status)
     request = rf.get("/")
-    request.user = _make_reviewer(review_session.conference)
+    request.user = make_reviewer(review_session.conference)
 
     response = _open_review_screen(request, review_session.id, None)
 
@@ -1112,10 +1105,13 @@ def test_review_screen_links_the_shortlist_only_when_it_can_be_seen(
 
 @pytest.mark.parametrize("item_id", [None, 345], ids=["start", "item"])
 def test_review_screen_refuses_reviewer_of_another_conference(
-    rf: RequestFactory, review_session: ReviewSession, item_id: int | None
+    rf: RequestFactory,
+    make_reviewer: Callable[[Conference], User],
+    review_session: ReviewSession,
+    item_id: int | None,
 ) -> None:
     request = rf.get("/")
-    request.user = _make_reviewer(ConferenceFactory())
+    request.user = make_reviewer(ConferenceFactory())
 
     with pytest.raises(PermissionDenied):
         _open_review_screen(request, review_session.id, item_id)

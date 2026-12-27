@@ -7,18 +7,18 @@ import {
   Text,
   TextArea,
 } from "@radix-ui/themes";
-import { useLayoutEffect, useRef, useState } from "react";
-import { COMMENT_BOX_MAX_WIDTH } from "./constants";
+import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import type { ReviewItemKind } from "./item-kinds";
 import {
   type ReviewItemFieldsFragment,
   useVoteMutation,
 } from "./review.generated";
-import { scoreColor } from "./score-color";
+import { NO_VOTE_LABEL, scoreColor } from "./scores";
 import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
 
 const NO_VOTE = "no-vote";
+const COMMENT_BOX_MAX_WIDTH = "480px";
 
 type Props = {
   itemId: string;
@@ -92,50 +92,27 @@ export const VoteBar = ({
       <Flex direction="column" gap="2">
         <Flex gap="2" wrap="wrap" justify="between" align="center">
           <Flex gap="2" wrap="wrap">
-            {scoreOptions.map((option, index) => {
-              const picked = option.id === choice;
-              return (
-                <Button
-                  key={option.id}
-                  size="2"
-                  color={scoreColor(index, scoreOptions.length)}
-                  variant={picked ? "solid" : "soft"}
-                  aria-pressed={picked}
-                  onClick={() => setChoice(option.id)}
-                >
-                  <span aria-hidden className={picked ? "" : "invisible"}>
-                    ✓
-                  </span>
-                  {option.label} ({option.numericValue})
-                </Button>
-              );
-            })}
-            <Button
-              size="2"
+            {scoreOptions.map((option, index) => (
+              <ChoiceButton
+                key={option.id}
+                color={scoreColor(index, scoreOptions.length)}
+                picked={option.id === choice}
+                onClick={() => setChoice(option.id)}
+              >
+                {option.label} ({option.numericValue})
+              </ChoiceButton>
+            ))}
+            <ChoiceButton
               color="gray"
-              variant={choice === NO_VOTE ? "solid" : "soft"}
-              aria-pressed={choice === NO_VOTE}
+              picked={choice === NO_VOTE}
               onClick={() => setChoice(NO_VOTE)}
               title="Counts as reviewed, not in the score"
             >
-              <span
-                aria-hidden
-                className={choice === NO_VOTE ? "" : "invisible"}
-              >
-                ✓
-              </span>
-              ⊘ No vote
-            </Button>
+              {NO_VOTE_LABEL}
+            </ChoiceButton>
           </Flex>
           <Flex gap="2">
-            <Button
-              variant="soft"
-              color="gray"
-              disabled={!canGoBack || loading}
-              onClick={onBack}
-            >
-              ← Previous
-            </Button>
+            <PreviousButton disabled={!canGoBack || loading} onClick={onBack} />
             <Button
               variant="soft"
               color="gray"
@@ -183,6 +160,46 @@ export const VoteBar = ({
     </FixedToBottom>
   );
 };
+
+export const PreviousButton = ({
+  disabled = false,
+  onClick,
+}: {
+  disabled?: boolean;
+  onClick: () => void;
+}) => (
+  <Button variant="soft" color="gray" disabled={disabled} onClick={onClick}>
+    ← Previous
+  </Button>
+);
+
+const ChoiceButton = ({
+  color,
+  picked,
+  onClick,
+  title,
+  children,
+}: {
+  color: ComponentProps<typeof Button>["color"];
+  picked: boolean;
+  onClick: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) => (
+  <Button
+    size="2"
+    color={color}
+    variant={picked ? "solid" : "soft"}
+    aria-pressed={picked}
+    onClick={onClick}
+    title={title}
+  >
+    <span aria-hidden className={picked ? "" : "invisible"}>
+      ✓
+    </span>
+    {children}
+  </Button>
+);
 
 const FixedToBottom = ({ children }: { children: React.ReactNode }) => {
   const barRef = useRef<HTMLDivElement>(null);

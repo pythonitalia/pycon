@@ -9,6 +9,7 @@ import base64
 from rest_framework.test import APIClient
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.test.client import Client
 
 from languages.models import Language
@@ -31,6 +32,21 @@ def admin_user(db):
 @pytest.fixture()
 def admin_superuser(db):
     return UserFactory(email="admin@user.it", is_staff=True, is_superuser=True)
+
+
+@pytest.fixture
+def make_reviewer(db):
+    def _make_reviewer(conference):
+        user = UserFactory(is_staff=True)
+        user.admin_conferences.add(conference)
+        user.user_permissions.add(
+            *Permission.objects.filter(
+                codename__in=["review_reviewsession", "view_submission", "view_grant"]
+            )
+        )
+        return user
+
+    return _make_reviewer
 
 
 @pytest.fixture
