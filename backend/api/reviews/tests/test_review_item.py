@@ -14,7 +14,6 @@ QUERY = """query($sessionId: ID!, $itemId: ID!) {
     reviewItem(reviewSessionId: $sessionId, itemId: $itemId) {
         __typename
         id
-        isMine
         votes { reviewerName isMine scoreLabel scoreValue comment }
         myVote { scoreOptionId comment privateComment }
         ... on ReviewProposal {
@@ -116,7 +115,6 @@ def test_review_proposal(
     }
     assert data["tags"] == [{"name": "python"}]
     assert data["rankings"] == [{"tag": "python", "rank": 3, "total": 40}]
-    assert data["isMine"] is False
     assert data["speaker"] == {
         "fullName": "Ada Lovelace",
         "gender": "Prefer not to say",

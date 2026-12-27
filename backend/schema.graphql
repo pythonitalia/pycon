@@ -1096,7 +1096,6 @@ type Resetpassworderrors {
 
 type ReviewGrant implements ReviewItem {
   id: ID!
-  isMine: Boolean!
   votes: [ReviewVote!]!
   myVote: MyVote
   name: String!
@@ -1126,7 +1125,6 @@ type ReviewGrant implements ReviewItem {
 
 interface ReviewItem {
   id: ID!
-  isMine: Boolean!
   votes: [ReviewVote!]!
   myVote: MyVote
 }
@@ -1145,7 +1143,6 @@ type ReviewParticipant {
 
 type ReviewProposal implements ReviewItem {
   id: ID!
-  isMine: Boolean!
   votes: [ReviewVote!]!
   myVote: MyVote
   title: TextInLanguages!

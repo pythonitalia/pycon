@@ -100,7 +100,6 @@ class MyVote:
 @strawberry.interface
 class ReviewItem:
     id: strawberry.ID
-    is_mine: bool
     votes: list[ReviewVote]
     my_vote: MyVote | None
 
@@ -245,7 +244,6 @@ class ReviewProposal(ReviewItem):
 
         return cls(
             id=proposal.id,
-            is_mine=proposal.speaker_id == user.id,
             votes=votes,
             my_vote=my_vote,
             title=_in_languages(proposal.title, languages),
@@ -337,7 +335,6 @@ class ReviewGrant(ReviewItem):
 
         return cls(
             id=grant.id,
-            is_mine=grant.user_id == user.id,
             votes=votes,
             my_vote=my_vote,
             name=grant.name,
