@@ -101,7 +101,6 @@ fragment ReviewGrantFields on ReviewGrant {
 fragment ReviewItemFields on ReviewItem {
   __typename
   id
-  isMine
   votes {
     id
     reviewerName
