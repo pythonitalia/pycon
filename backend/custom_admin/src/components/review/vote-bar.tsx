@@ -9,6 +9,7 @@ import {
 } from "@radix-ui/themes";
 import { type ComponentProps, useLayoutEffect, useRef, useState } from "react";
 import type { ReviewItemKind } from "./item-kinds";
+import { PreviousButton } from "./previous-button";
 import {
   type ReviewItemFieldsFragment,
   useVoteMutation,
@@ -160,18 +161,6 @@ export const VoteBar = ({
     </FixedToBottom>
   );
 };
-
-export const PreviousButton = ({
-  disabled = false,
-  onClick,
-}: {
-  disabled?: boolean;
-  onClick: () => void;
-}) => (
-  <Button variant="soft" color="gray" disabled={disabled} onClick={onClick}>
-    ← Previous
-  </Button>
-);
 
 const ChoiceButton = ({
   color,

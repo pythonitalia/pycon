@@ -1,9 +1,10 @@
 import { Button, Callout, Flex } from "@radix-ui/themes";
 import type { ReviewItemKind } from "./item-kinds";
+import { PreviousButton } from "./previous-button";
 import { useReviewItemSuspenseQuery } from "./review.generated";
 import type { ScoreOption } from "./types";
 import { useReviewArgs } from "./use-review-args";
-import { PreviousButton, VoteBar } from "./vote-bar";
+import { VoteBar } from "./vote-bar";
 
 type Props = {
   itemId: string;

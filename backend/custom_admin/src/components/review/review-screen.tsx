@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { itemKindFor } from "./item-kinds";
 import { ItemReview } from "./item-review";
 import { useNavActionsSlot } from "./nav";
+import { PreviousButton } from "./previous-button";
 import {
   NextItemToReviewDocument,
   type NextItemToReviewQuery,
@@ -14,7 +15,6 @@ import {
 import { TagFilter } from "./tag-filter";
 import { readUrlState, writeUrlState } from "./url-state";
 import { useReviewArgs } from "./use-review-args";
-import { PreviousButton } from "./vote-bar";
 
 const TOAST_DURATION_MS = 3000;
 
@@ -126,7 +126,7 @@ const ReviewScreenContent = () => {
       {!loadingNext && !currentId && (
         <Flex direction="column" gap="3" align="start">
           <Text size="4" weight="bold">
-            You've reviewed everything
+            Nothing new to review
           </Text>
           {excludeTags.length > 0 && (
             <Text size="2" color="gray">
@@ -185,21 +185,17 @@ function useReviewHistory({
   const fetchNext = useCallback(
     async (seen: string[]) => {
       setLoadingNext(true);
-      const queryNext = (ignored: string[]) =>
-        queryNextItemId(client, {
-          reviewSessionId,
-          excludeTags,
-          seen: ignored,
-        });
-      const newId = await queryNext(seen);
-      const skippedId = !newId && seen.length > 0 ? await queryNext([]) : null;
-      const nextId = newId ?? skippedId;
+      const nextId = await queryNextItemId(client, {
+        reviewSessionId,
+        excludeTags,
+        seen,
+      });
       const newHistory = nextId
         ? [...seen.filter((id) => id !== nextId), nextId]
         : seen;
       setHistory(newHistory);
       setPosition(nextId ? newHistory.length - 1 : newHistory.length);
-      setRevisiting(skippedId !== null);
+      setRevisiting(nextId !== null && seen.includes(nextId));
       setLoadingNext(false);
     },
     [client, reviewSessionId, excludeTags],

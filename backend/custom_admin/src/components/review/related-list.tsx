@@ -2,7 +2,7 @@ import { Flex, Link, Text } from "@radix-ui/themes";
 import { ExternalLink } from "./external-link";
 import { SectionLabel } from "./section";
 
-export type RelatedItem = {
+type RelatedItem = {
   key: string;
   title: string;
   href: string;

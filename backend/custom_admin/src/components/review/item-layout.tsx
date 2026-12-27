@@ -1,5 +1,5 @@
-import { Badge, Button, Flex, Grid, Heading } from "@radix-ui/themes";
-import { ExternalLink } from "./external-link";
+import { Badge, Flex, Grid, Heading } from "@radix-ui/themes";
+import { ExternalLinkButton } from "./external-link";
 
 type Props = {
   main: React.ReactNode;
@@ -17,8 +17,8 @@ export const ItemLayout = ({ main, side }: Props) => (
   </Grid>
 );
 
-export type HeaderBadge = { label: string; category?: boolean };
-export type HeaderLink = { label: string; href: string };
+type HeaderBadge = { label: string; category?: boolean };
+type HeaderLink = { label: string; href: string };
 
 type HeaderProps = {
   title: string;
@@ -60,15 +60,9 @@ export const ItemHeader = ({ title, badges, links }: HeaderProps) => {
         </Heading>
         <Flex gap="4" flexShrink="0" pt="2">
           {links.map((link) => (
-            <Button
-              key={link.label}
-              asChild
-              size="1"
-              variant="ghost"
-              color="gray"
-            >
-              <ExternalLink href={link.href}>{link.label} ↗</ExternalLink>
-            </Button>
+            <ExternalLinkButton key={link.label} href={link.href}>
+              {link.label}
+            </ExternalLinkButton>
           ))}
         </Flex>
       </Flex>

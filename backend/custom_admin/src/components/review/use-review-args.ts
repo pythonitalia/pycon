@@ -1,6 +1,6 @@
 import { useArgs } from "../shared/args";
 
-export type Screen = {
+type Screen = {
   id: string;
   title: string;
   area: string;

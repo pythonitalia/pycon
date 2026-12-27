@@ -3,7 +3,7 @@ import { CollapsibleCard } from "./collapsible-card";
 
 const FACT_LABEL_MIN_WIDTH = "140px";
 
-export type Fact = [label: string, value: React.ReactNode];
+type Fact = [label: string, value: React.ReactNode];
 
 export const isEmpty = (value: React.ReactNode) =>
   value === null || value === undefined || value === "";

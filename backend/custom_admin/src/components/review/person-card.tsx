@@ -1,13 +1,6 @@
-import {
-  Avatar,
-  Button,
-  Flex,
-  Heading,
-  Separator,
-  Text,
-} from "@radix-ui/themes";
+import { Avatar, Flex, Heading, Separator, Text } from "@radix-ui/themes";
 import { CollapsibleCard } from "./collapsible-card";
-import { ExternalLink } from "./external-link";
+import { ExternalLinkButton } from "./external-link";
 import { ParticipantProfile } from "./participant-profile";
 import type { ReviewParticipantFieldsFragment } from "./review.generated";
 
@@ -44,9 +37,9 @@ export const PersonCard = ({ name, details, participant, children }: Props) => {
             </Flex>
           </Flex>
           {participant?.adminUrl && (
-            <Button asChild size="1" variant="ghost" color="gray">
-              <ExternalLink href={participant.adminUrl}>Edit ↗</ExternalLink>
-            </Button>
+            <ExternalLinkButton href={participant.adminUrl}>
+              Edit
+            </ExternalLinkButton>
           )}
         </Flex>
       }
