@@ -205,11 +205,7 @@ function useReviewHistory({
   }, []);
 
   const goForward = useCallback(() => {
-    if (position < history.length - 1) {
-      setPosition(position + 1);
-      return;
-    }
-    fetchNext(history);
+    fetchNext(history.slice(0, position + 1));
   }, [position, history, fetchNext]);
 
   const goBack = useCallback(
