@@ -8,7 +8,7 @@ import {
   Spinner,
   Text,
 } from "@radix-ui/themes";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { TOAST_DURATION_MS } from "./constants";
 import { itemKindFor } from "./item-kinds";
@@ -32,7 +32,6 @@ export const ReviewScreen = () => (
 
 const ReviewScreenContent = () => {
   const { reviewSessionId, itemId, startUrl, shortlistUrl } = useReviewArgs();
-  const client = useApolloClient();
   const {
     data: { reviewSession },
   } = useReviewScreenSessionSuspenseQuery({
@@ -43,69 +42,32 @@ const ReviewScreenContent = () => {
   const navActions = useNavActionsSlot();
   const [initialState] = useState(readUrlState);
   const [excludeTags, setExcludeTags] = useState(initialState.excludeTags);
-  const [history, setHistory] = useState<string[]>(
-    itemId
-      ? [...initialState.seen.filter((id) => id !== itemId), itemId]
-      : initialState.seen,
-  );
-  const [position, setPosition] = useState(itemId ? history.length - 1 : 0);
-  const [loadingNext, setLoadingNext] = useState(!itemId);
+  const { toast, showToast } = useToast();
+  const {
+    history,
+    currentId,
+    loadingNext,
+    canGoBack,
+    goForward,
+    goBack,
+  } = useReviewHistory({
+    reviewSessionId,
+    itemId,
+    excludeTags,
+    initialSeen: initialState.seen,
+  });
 
-  const currentId = history[position] ?? null;
-
-  const fetchNext = async (seen: string[]) => {
-    setLoadingNext(true);
-    const { data } = await client.query<
-      NextItemToReviewQuery,
-      NextItemToReviewQueryVariables
-    >({
-      query: NextItemToReviewDocument,
-      variables: { reviewSessionId, excludeTags, seen },
-      fetchPolicy: "network-only",
-    });
-    const nextId = data.nextItemToReview;
-    const newHistory = nextId ? [...seen, nextId] : seen;
-    setHistory(newHistory);
-    setPosition(nextId ? newHistory.length - 1 : newHistory.length);
-    setLoadingNext(false);
-  };
-
-  useEffect(() => {
-    if (!itemId) {
-      fetchNext(history);
-    }
-  }, []);
-
-  useEffect(() => {
-    writeUrlState({
-      startUrl,
-      itemId: loadingNext ? itemId : currentId,
-      excludeTags,
-      seen: [...new Set(history)].filter((id) => id !== currentId),
-    });
-  }, [currentId, excludeTags, history, loadingNext]);
-
-  const goForward = () => {
-    if (position < history.length - 1) {
-      setPosition(position + 1);
-      return;
-    }
-    fetchNext(history);
-  };
-
-  const goBack = () => setPosition(Math.max(position - 1, 0));
-
-  const [toast, setToast] = useState<string | null>(null);
-  useEffect(() => {
-    if (!toast) {
-      return;
-    }
-    const timeout = setTimeout(() => setToast(null), TOAST_DURATION_MS);
-    return () => clearTimeout(timeout);
-  }, [toast]);
+  useUrlStateSync({
+    startUrl,
+    itemId,
+    currentId,
+    excludeTags,
+    history,
+    loadingNext,
+  });
 
   const onVoted = (message: string) => {
-    setToast(message);
+    showToast(message);
     goForward();
   };
 
@@ -150,7 +112,7 @@ const ReviewScreenContent = () => {
             itemId={currentId}
             kind={kind}
             scoreOptions={reviewSession.scoreOptions}
-            canGoBack={position > 0}
+            canGoBack={canGoBack}
             onVoted={onVoted}
             onSkip={goForward}
             onBack={goBack}
@@ -177,6 +139,118 @@ const ReviewScreenContent = () => {
     </Flex>
   );
 };
+
+function useToast() {
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+    const timeout = setTimeout(() => setToast(null), TOAST_DURATION_MS);
+    return () => clearTimeout(timeout);
+  }, [toast]);
+
+  const showToast = useCallback((message: string) => setToast(message), []);
+
+  return { toast, showToast };
+}
+
+function useReviewHistory({
+  reviewSessionId,
+  itemId,
+  excludeTags,
+  initialSeen,
+}: {
+  reviewSessionId: string;
+  itemId: string | null;
+  excludeTags: string[];
+  initialSeen: string[];
+}) {
+  const client = useApolloClient();
+  const [history, setHistory] = useState<string[]>(() =>
+    itemId
+      ? [...initialSeen.filter((id) => id !== itemId), itemId]
+      : initialSeen,
+  );
+  const [position, setPosition] = useState(itemId ? history.length - 1 : 0);
+  const [loadingNext, setLoadingNext] = useState(!itemId);
+
+  const currentId = history[position] ?? null;
+
+  const fetchNext = useCallback(
+    async (seen: string[]) => {
+      setLoadingNext(true);
+      const { data } = await client.query<
+        NextItemToReviewQuery,
+        NextItemToReviewQueryVariables
+      >({
+        query: NextItemToReviewDocument,
+        variables: { reviewSessionId, excludeTags, seen },
+        fetchPolicy: "network-only",
+      });
+      const nextId = data.nextItemToReview;
+      const newHistory = nextId ? [...seen, nextId] : seen;
+      setHistory(newHistory);
+      setPosition(nextId ? newHistory.length - 1 : newHistory.length);
+      setLoadingNext(false);
+    },
+    [client, reviewSessionId, excludeTags],
+  );
+
+  useEffect(() => {
+    if (!itemId) {
+      fetchNext(history);
+    }
+  }, []);
+
+  const goForward = useCallback(() => {
+    if (position < history.length - 1) {
+      setPosition(position + 1);
+      return;
+    }
+    fetchNext(history);
+  }, [position, history, fetchNext]);
+
+  const goBack = useCallback(
+    () => setPosition(Math.max(position - 1, 0)),
+    [position],
+  );
+
+  return {
+    history,
+    currentId,
+    loadingNext,
+    canGoBack: position > 0,
+    goForward,
+    goBack,
+  };
+}
+
+function useUrlStateSync({
+  startUrl,
+  itemId,
+  currentId,
+  excludeTags,
+  history,
+  loadingNext,
+}: {
+  startUrl: string;
+  itemId: string | null;
+  currentId: string | null;
+  excludeTags: string[];
+  history: string[];
+  loadingNext: boolean;
+}) {
+  useEffect(() => {
+    writeUrlState({
+      startUrl,
+      itemId: loadingNext ? itemId : currentId,
+      excludeTags,
+      seen: [...new Set(history)].filter((id) => id !== currentId),
+    });
+  }, [startUrl, itemId, currentId, excludeTags, history, loadingNext]);
+}
 
 const Loading = () => (
   <Flex justify="center" py="9">
