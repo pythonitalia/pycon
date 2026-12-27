@@ -45,6 +45,7 @@ const ReviewScreenContent = () => {
   const { toast, showToast } = useToast();
   const {
     history,
+    position,
     currentId,
     loadingNext,
     canGoBack,
@@ -63,6 +64,7 @@ const ReviewScreenContent = () => {
     currentId,
     excludeTags,
     history,
+    position,
     loadingNext,
   });
 
@@ -169,11 +171,9 @@ function useReviewHistory({
 }) {
   const client = useApolloClient();
   const [history, setHistory] = useState<string[]>(() =>
-    itemId
-      ? [...initialSeen.filter((id) => id !== itemId), itemId]
-      : initialSeen,
+    itemId ? [...initialSeen, itemId] : initialSeen,
   );
-  const [position, setPosition] = useState(itemId ? history.length - 1 : 0);
+  const [position, setPosition] = useState(itemId ? initialSeen.length : 0);
   const [loadingNext, setLoadingNext] = useState(!itemId);
 
   const currentId = history[position] ?? null;
@@ -219,6 +219,7 @@ function useReviewHistory({
 
   return {
     history,
+    position,
     currentId,
     loadingNext,
     canGoBack: position > 0,
@@ -233,6 +234,7 @@ function useUrlStateSync({
   currentId,
   excludeTags,
   history,
+  position,
   loadingNext,
 }: {
   startUrl: string;
@@ -240,6 +242,7 @@ function useUrlStateSync({
   currentId: string | null;
   excludeTags: string[];
   history: string[];
+  position: number;
   loadingNext: boolean;
 }) {
   useEffect(() => {
@@ -247,9 +250,9 @@ function useUrlStateSync({
       startUrl,
       itemId: loadingNext ? itemId : currentId,
       excludeTags,
-      seen: [...new Set(history)].filter((id) => id !== currentId),
+      seen: history.slice(0, position),
     });
-  }, [startUrl, itemId, currentId, excludeTags, history, loadingNext]);
+  }, [startUrl, itemId, currentId, excludeTags, history, position, loadingNext]);
 }
 
 const Loading = () => (
