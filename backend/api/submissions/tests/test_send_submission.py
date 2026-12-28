@@ -1342,18 +1342,13 @@ def test_submit_talk_with_co_speakers(
         resp, _ = _submit_talk(
             graphql_client,
             conference,
-            coSpeakerEmails=[
-                "Co-Speaker@example.org",
-                " new@example.org ",
-                "other@example.org",
-            ],
+            coSpeakerEmails=["Co-Speaker@example.org", " new@example.org "],
         )
 
     talk = Submission.objects.get_by_hashid(resp["data"]["sendSubmission"]["id"])
     assert [(c.email, c.user_id) for c in talk.co_speakers.all()] == [
         ("co-speaker@example.org", existing_user.id),
         ("new@example.org", None),
-        ("other@example.org", None),
     ]
     co_speaker_emails = sent_emails().filter(
         email_template__identifier=EmailTemplateIdentifier.proposal_co_speaker_added
@@ -1361,11 +1356,7 @@ def test_submit_talk_with_co_speakers(
     assert sorted(
         (email.recipient_email, email.placeholders["has_account"])
         for email in co_speaker_emails
-    ) == [
-        ("co-speaker@example.org", True),
-        ("new@example.org", False),
-        ("other@example.org", False),
-    ]
+    ) == [("co-speaker@example.org", True), ("new@example.org", False)]
 
 
 TOO_LONG_EMAIL = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 63}.org"
@@ -1375,8 +1366,8 @@ TOO_LONG_EMAIL = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 63}.org"
     ("co_speaker_emails", "expected_error"),
     [
         (
-            [f"user{index}@example.org" for index in range(4)],
-            "You can only add up to 3 co-speakers",
+            [f"user{index}@example.org" for index in range(3)],
+            "You can only add up to 2 co-speakers",
         ),
         (["not-an-email"], "not-an-email: Invalid email"),
         ([" "], " : Invalid email"),

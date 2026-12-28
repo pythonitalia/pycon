@@ -29,7 +29,7 @@ from .types import Submission, SubmissionMaterialInput
 
 FACEBOOK_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?facebook\.com\/")
 LINKEDIN_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?linkedin\.com\/")
-MAX_CO_SPEAKERS = 3
+MAX_CO_SPEAKERS = 2
 
 
 def _normalize_co_speaker_emails(emails: list[str]) -> list[str]:

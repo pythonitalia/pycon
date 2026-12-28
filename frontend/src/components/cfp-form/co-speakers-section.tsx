@@ -19,7 +19,7 @@ type Props = {
   getErrors: (field: GetErrorsKey) => any;
 };
 
-const MAX_CO_SPEAKERS = 3;
+const MAX_CO_SPEAKERS = 2;
 
 export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
   const coSpeakerEmails = formState.values.coSpeakerEmails ?? [];
