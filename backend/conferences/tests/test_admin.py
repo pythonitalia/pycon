@@ -12,6 +12,7 @@ from conferences.tests.factories import (
     KeynoteFactory,
     KeynoteSpeakerFactory,
     ConferenceVoucherFactory,
+    DeadlineFactory,
 )
 from users.tests.factories import UserFactory
 from unittest.mock import call
@@ -20,6 +21,8 @@ from django.core import exceptions
 from django.forms.fields import BooleanField
 from pytest import fixture, mark, raises
 from django.contrib.admin.sites import AdminSite
+from django.contrib.auth.models import Permission
+from django.urls import reverse
 
 from conferences.admin import (
     ConferenceAdmin,
@@ -1124,3 +1127,93 @@ def test_clone_conference_action_refuses_a_start_after_the_end(
         "Start date cannot be after end"
     ]
     mock_start_workflow.assert_not_called()
+
+
+def _deadline_form_data(
+    conference: Conference, *, end: str, ends_anywhere_on_earth: bool
+) -> dict[str, str | int]:
+    return {
+        "start": "2026-12-01 10:00:00",
+        "end": end,
+        "name_0": "en",
+        "name_1": "it",
+        "type": "cfp",
+        "conference": conference.id,
+        **({"ends_anywhere_on_earth": "on"} if ends_anywhere_on_earth else {}),
+    }
+
+
+@mark.parametrize(
+    "ends_anywhere_on_earth,expected_end",
+    [
+        (True, datetime(2027, 1, 16, 11, 59, 59, tzinfo=UTC)),
+        (False, datetime(2027, 1, 15, 8, 0, tzinfo=UTC)),
+    ],
+)
+def test_deadline_form_ends_anywhere_on_earth_at_the_end_of_the_chosen_day(
+    ends_anywhere_on_earth: bool, expected_end: datetime
+) -> None:
+    form = DeadlineForm(
+        data=_deadline_form_data(
+            ConferenceFactory(),
+            end="2027-01-15 08:00:00",
+            ends_anywhere_on_earth=ends_anywhere_on_earth,
+        )
+    )
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["end"] == expected_end
+
+
+def test_deadline_form_keeps_the_anywhere_on_earth_day_when_saved_again() -> None:
+    deadline = DeadlineFactory(
+        type="cfp",
+        end=datetime(2027, 1, 16, 11, 59, 59, tzinfo=UTC),
+        ends_anywhere_on_earth=True,
+    )
+    shown_end = DeadlineForm(instance=deadline)["end"].value()
+
+    form = DeadlineForm(
+        instance=deadline,
+        data=_deadline_form_data(
+            deadline.conference, end=str(shown_end), ends_anywhere_on_earth=True
+        ),
+    )
+
+    assert str(shown_end) == "2027-01-15 23:59:59"
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["end"] == deadline.end
+
+
+def test_media_partners_board_link():
+    admin = ConferenceAdmin(Conference, AdminSite())
+    conference = ConferenceFactory()
+
+    link = admin.media_partners_board_link(conference)
+
+    assert reverse("admin:media-partners-board", args=[conference.id]) in link
+
+
+def test_media_partners_board_link_needs_permission_on_the_conference(rf, admin_user):
+    admin = ConferenceAdmin(Conference, AdminSite())
+    conference = ConferenceFactory()
+
+    def fields_for(user):
+        request = rf.get("/")
+        request.user = user
+        return [
+            field
+            for _, options in admin.get_fieldsets(request, conference)
+            for field in options["fields"]
+        ]
+
+    without_permission = fields_for(admin_user)
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="change_mediapartnership")
+    )
+    admin_user.admin_conferences.add(conference.id)
+    with_permission = fields_for(type(admin_user).objects.get(pk=admin_user.pk))
+
+    assert "media_partners_board_link" not in without_permission
+    assert "media_partners_board_link" in with_permission
+    assert "schedule_builder_link" in without_permission

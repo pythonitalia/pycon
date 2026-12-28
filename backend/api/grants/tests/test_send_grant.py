@@ -132,6 +132,7 @@ def _send_grant(client, conference, conference_code=None, exclude=None, **kwargs
 def test_send_grant(
     graphql_client, user, mocker, django_capture_on_commit_callbacks, sent_emails
 ):
+    mocker.patch("notifications.tasks.send_pending_email.delay")
     graphql_client.force_login(user)
     conference = ConferenceFactory(active_grants=True)
     EmailTemplateFactory(

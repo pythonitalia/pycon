@@ -8,6 +8,7 @@ import {
   VerticalStack,
 } from "@python-italia/pycon-styleguide";
 import { FormattedMessage } from "react-intl";
+import { DeadlineEnd } from "~/components/deadline-end";
 import { formatDeadlineDateTime } from "~/helpers/deadlines";
 
 import { useCurrentLanguage } from "~/locale/context";
@@ -34,12 +35,6 @@ export const MyGrant = ({ grant, deadline }: Props) => {
   const language = useCurrentLanguage();
 
   const canManageGrant = grantManageableStatuses.includes(grant.status);
-
-  const dateFormatter = new Intl.DateTimeFormat(language, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
   return (
     <>
@@ -116,7 +111,7 @@ export const MyGrant = ({ grant, deadline }: Props) => {
                   values={{
                     editDeadline: (
                       <Text as="span" weight="strong">
-                        {dateFormatter.format(new Date(deadline.end))}
+                        <DeadlineEnd deadline={deadline} withTime={false} />
                       </Text>
                     ),
                   }}

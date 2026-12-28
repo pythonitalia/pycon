@@ -28,6 +28,7 @@ query MyProfileWithGrant($conference: String!) {
       id
       status
       end
+      endsAnywhereOnEarth
     }
   }
 }

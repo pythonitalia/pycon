@@ -21,9 +21,9 @@ import { useRouter } from "next/router";
 
 import { addApolloState, getApolloClient } from "~/apollo/client";
 import { Alert } from "~/components/alert";
+import { DeadlineEnd } from "~/components/deadline-end";
 import { MetaTags } from "~/components/meta-tags";
 import { VotingCard } from "~/components/voting-card";
-import { formatDeadlineDateTime } from "~/helpers/deadlines";
 import { prefetchSharedQueries } from "~/helpers/prefetch";
 import { useCurrentLanguage } from "~/locale/context";
 import {
@@ -170,7 +170,7 @@ export const VotingPage = () => {
     votingMetadata && !votingMetadata?.conference?.isVotingOpen;
   const userCannotVote = loading || (cannotVoteErrors ?? false) || !!error;
   const votingDeadline = votingMetadata?.conference?.isVotingOpen
-    ? votingMetadata?.conference.votingDeadline?.end
+    ? votingMetadata?.conference.votingDeadline
     : undefined;
 
   const availableFilters = [
@@ -276,7 +276,7 @@ export const VotingPage = () => {
               values={{
                 deadline: (
                   <Text size={2} weight="strong">
-                    {formatDeadlineDateTime(votingDeadline, language)}
+                    <DeadlineEnd deadline={votingDeadline} withTime />
                   </Text>
                 ),
               }}

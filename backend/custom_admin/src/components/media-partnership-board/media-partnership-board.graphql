@@ -1,0 +1,43 @@
+fragment MediaPartnershipBoardFragment on MediaPartnershipBoard {
+  statuses {
+    value
+    label
+  }
+  kinds {
+    value
+    label
+  }
+  partnerships {
+    id
+    status
+    position
+    communityName
+    languageCode
+    kind
+    assigneeId
+    assigneeName
+    contactEmails
+    allowedStatuses
+  }
+  communities {
+    id
+    name
+    languageCode
+    lastConferenceCode
+    lastStatus
+    kind
+    editions {
+      conferenceCode
+      status
+      isPublished
+    }
+  }
+  partnerConferences
+  canAddPartnerships
+}
+
+query MediaPartnershipBoard($conferenceId: ID!) {
+  mediaPartnershipBoard(conferenceId: $conferenceId) {
+    ...MediaPartnershipBoardFragment
+  }
+}

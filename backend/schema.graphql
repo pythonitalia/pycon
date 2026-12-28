@@ -6,6 +6,18 @@ type Accordion {
   isOpen: Boolean!
 }
 
+type AddMediaPartnershipError {
+  message: String!
+}
+
+input AddMediaPartnershipInput {
+  conferenceId: ID!
+  communityId: ID!
+  position: Int!
+}
+
+union AddMediaPartnershipResult = MediaPartnershipBoard | AddMediaPartnershipError
+
 enum AgeGroup {
   range_under_18
   range_18_24
@@ -186,6 +198,18 @@ type Community {
   websiteUrl: String
 }
 
+enum CommunityKind {
+  PYTHON_COMMUNITY
+  DIVERSITY
+  ASSOCIATION
+  OTHER
+}
+
+type CommunityKindOption {
+  value: CommunityKind!
+  label: String!
+}
+
 type Conference {
   id: ID!
   name(language: String = null): String!
@@ -215,6 +239,7 @@ type Conference {
   events: [Event!]!
   faqs: [FAQ!]!
   sponsorsByLevel: [SponsorsByLevel!]!
+  mediaPartners: [MediaPartner!]!
   copy(key: String!, language: String = null): String
   menu(identifier: String!): Menu
   keynotes: [Keynote!]!
@@ -341,6 +366,7 @@ type Deadline {
   description(language: String = null): String!
   start: DateTime!
   end: DateTime!
+  endsAnywhereOnEarth: Boolean!
   status: DeadlineStatus!
 }
 
@@ -719,6 +745,75 @@ type Map {
   image(width: Int = 1280, height: Int = 400, zoom: Int = 15): String!
 }
 
+type MediaPartner {
+  id: ID!
+  name: String!
+  link: String!
+  image: String!
+}
+
+type MediaPartnership {
+  id: ID!
+  status: MediaPartnershipStatus!
+  position: Int!
+  notes: String!
+  communityName: String!
+  languageCode: String!
+  kind: CommunityKind!
+  assigneeId: ID
+  assigneeName: String!
+  contactEmails: [String!]!
+  allowedStatuses: [MediaPartnershipStatus!]!
+}
+
+type MediaPartnershipBoard {
+  statuses: [MediaPartnershipStatusColumn!]!
+  kinds: [CommunityKindOption!]!
+  partnerships: [MediaPartnership!]!
+
+  """
+  Active communities that are not yet in this conference. Empty when the viewer cannot add partnerships.
+  """
+  communities: [MediaPartnershipBoardCommunity!]!
+
+  """Codes of the other conferences that had media partners, newest first."""
+  partnerConferences: [String!]!
+  canAddPartnerships: Boolean!
+}
+
+type MediaPartnershipBoardCommunity {
+  id: ID!
+  name: String!
+  kind: CommunityKind!
+
+  """Its media partnerships, newest conference first."""
+  editions: [MediaPartnershipBoardEdition!]!
+  languageCode: String!
+  lastConferenceCode: String!
+  lastStatus: MediaPartnershipStatus
+}
+
+type MediaPartnershipBoardEdition {
+  conferenceCode: String!
+  status: MediaPartnershipStatus!
+  isPublished: Boolean!
+}
+
+enum MediaPartnershipStatus {
+  TO_CONTACT
+  CONTACTED
+  NO_REPLY
+  ACCEPTED
+  PUBLISHED
+  FOLLOW_UP_SENT
+  DECLINED
+}
+
+type MediaPartnershipStatusColumn {
+  value: MediaPartnershipStatus!
+  label: String!
+}
+
 type Menu {
   title(language: String = null): String!
   links: [MenuLink!]!
@@ -729,6 +824,19 @@ type MenuLink {
   title(language: String = null): String!
   isPrimary: Boolean!
 }
+
+type MoveMediaPartnershipError {
+  message: String!
+}
+
+input MoveMediaPartnershipInput {
+  conferenceId: ID!
+  id: ID!
+  status: MediaPartnershipStatus!
+  position: Int!
+}
+
+union MoveMediaPartnershipResult = MediaPartnershipBoard | MoveMediaPartnershipError
 
 input MultiLingualInput {
   en: String! = ""
@@ -777,6 +885,9 @@ type Mutation {
   updateInvitationLetterDocument(input: UpdateInvitationLetterDocumentInput!): UpdateInvitationLetterDocumentResult!
   requestInvitationLetter(input: RequestInvitationLetterInput!): RequestInvitationLetterResult!
   vote(input: VoteInput!): VoteResult!
+  moveMediaPartnership(input: MoveMediaPartnershipInput!): MoveMediaPartnershipResult!
+  addMediaPartnership(input: AddMediaPartnershipInput!): AddMediaPartnershipResult!
+  sendMediaPartnerInvitation(input: SendMediaPartnerInvitationInput!): SendMediaPartnerInvitationResult!
 }
 
 type MyVote {
@@ -989,6 +1100,7 @@ type Query {
   reviewSession(reviewSessionId: ID!): ReviewSession!
   reviewItem(reviewSessionId: ID!, itemId: ID!): ReviewItem
   nextItemToReview(reviewSessionId: ID!, excludeTags: [ID!]!, seen: [ID!]!): ID
+  mediaPartnershipBoard(conferenceId: ID!): MediaPartnershipBoard!
 }
 
 type Question {
@@ -1368,6 +1480,17 @@ input SendGrantReplyInput {
 union SendGrantReplyResult = Grant | SendGrantReplyError
 
 union SendGrantResult = Grant | GrantErrors
+
+type SendMediaPartnerInvitationError {
+  message: String!
+}
+
+input SendMediaPartnerInvitationInput {
+  conferenceId: ID!
+  id: ID!
+}
+
+union SendMediaPartnerInvitationResult = MediaPartnershipBoard | SendMediaPartnerInvitationError
 
 input SendSponsorLeadInput {
   fullname: String!

@@ -2,15 +2,28 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from imagekit.models import ImageSpecField
+from imagekit.processors import ResizeToFit
 from model_utils import FieldTracker
 from model_utils.models import TimeStampedModel
 
 from custom_admin.audit import create_change_admin_log_entry
-from media_partners.querysets import MediaPartnershipQuerySet
+from media_partners.querysets import CommunityQuerySet, MediaPartnershipQuerySet
 
 
 class InvalidStatusTransition(Exception):
     pass
+
+
+def _logo_optimized():
+    # Same spec as Sponsor.image_optimized: logos copied from sponsors reuse the
+    # resized files the sponsors already generated.
+    return ImageSpecField(
+        source="logo",
+        processors=[ResizeToFit(800, 400)],
+        format="PNG",
+        options={"quality": 60},
+    )
 
 
 class Community(TimeStampedModel):
@@ -20,7 +33,22 @@ class Community(TimeStampedModel):
         ASSOCIATION = "association", _("Association")
         OTHER = "other", _("Other")
 
-    name = models.CharField(_("name"), max_length=200)
+    name = models.CharField(
+        _("name"),
+        max_length=200,
+        help_text=_("The name shown on the website."),
+    )
+    full_name = models.CharField(
+        _("full name"),
+        max_length=200,
+        blank=True,
+        help_text=_("Longer name used internally, e.g. Python Milano for PyMI."),
+    )
+    description = models.TextField(
+        _("description"),
+        blank=True,
+        help_text=_("What the community is and who it reaches."),
+    )
     kind = models.CharField(
         _("kind"), max_length=30, choices=Kind.choices, default=Kind.OTHER
     )
@@ -28,6 +56,7 @@ class Community(TimeStampedModel):
     logo = models.ImageField(
         _("logo"), null=True, blank=True, upload_to="media-partners"
     )
+    logo_optimized = _logo_optimized()
     language = models.ForeignKey(
         "languages.Language",
         on_delete=models.PROTECT,
@@ -50,6 +79,8 @@ class Community(TimeStampedModel):
         ),
     )
     notes = models.TextField(_("notes"), blank=True)
+
+    objects = CommunityQuerySet().as_manager()
 
     class Meta:
         ordering = ["name"]
@@ -104,17 +135,21 @@ class CommunityContact(models.Model):
 
 
 class MediaPartnershipStatus(models.TextChoices):
+    # The board shows one column per status, in this order.
     TO_CONTACT = "to_contact", _("To contact")
     CONTACTED = "contacted", _("Contacted")
-    ACCEPTED = "accepted", _("Accepted")
-    DECLINED = "declined", _("Declined")
     NO_REPLY = "no_reply", _("No reply")
+    ACCEPTED = "accepted", _("Accepted")
     PUBLISHED = "published", _("Published on the website")
     FOLLOW_UP_SENT = "follow_up_sent", _("Follow-up sent")
+    DECLINED = "declined", _("Declined")
 
 
 class MediaPartnership(TimeStampedModel):
     Status = MediaPartnershipStatus
+
+    # Partnerships with these statuses are shown on the website.
+    PUBLISHED_STATUSES = (Status.PUBLISHED, Status.FOLLOW_UP_SENT)
 
     ALLOWED_TRANSITIONS = {
         Status.TO_CONTACT: {Status.CONTACTED},
@@ -165,12 +200,18 @@ class MediaPartnership(TimeStampedModel):
         upload_to="media-partners",
         help_text=_("Leave empty to use the community logo."),
     )
+    logo_optimized = _logo_optimized()
     website = models.URLField(
         _("website"),
         blank=True,
         help_text=_("Leave empty to use the community website."),
     )
     notes = models.TextField(_("notes"), blank=True)
+    position = models.PositiveIntegerField(
+        _("position"),
+        default=0,
+        help_text=_("Order within its status column on the board."),
+    )
 
     objects = MediaPartnershipQuerySet().as_manager()
     status_tracker = FieldTracker(fields=["status"])
@@ -195,6 +236,14 @@ class MediaPartnership(TimeStampedModel):
     @property
     def display_logo(self):
         return self.logo or self.community.logo
+
+    @property
+    def display_logo_optimized(self):
+        if self.logo:
+            return self.logo_optimized
+        if self.community.logo:
+            return self.community.logo_optimized
+        return None
 
     @property
     def display_website(self) -> str:

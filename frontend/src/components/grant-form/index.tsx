@@ -22,6 +22,7 @@ import { FormattedMessage } from "react-intl";
 import { useFormState } from "react-use-form-state";
 
 import { Alert } from "~/components/alert";
+import { DeadlineEnd } from "~/components/deadline-end";
 import {
   DynamicForm,
   type DynamicFormAnswers,
@@ -157,12 +158,6 @@ export const GrantForm = ({
   );
   const { select, checkbox, text } = formOptions;
   const [answers, setAnswers] = useState<DynamicFormAnswers>({});
-
-  const dateFormatter = new Intl.DateTimeFormat(language, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
   useEffect(() => {
     // to not override if we are editing the grant
@@ -305,7 +300,9 @@ export const GrantForm = ({
                 </Text>
               </Link>
             ),
-            grantsDeadline: dateFormatter.format(new Date(deadline.end)),
+            grantsDeadline: (
+              <DeadlineEnd deadline={deadline} withTime={false} />
+            ),
           }}
         />
       </Text>

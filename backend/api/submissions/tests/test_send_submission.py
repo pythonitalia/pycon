@@ -151,6 +151,7 @@ def test_submit_talk(
 ):
     settings.FRONTEND_URL = "http://testserver"
     mock_notify = mocker.patch("api.submissions.mutations.notify_new_cfp_submission")
+    mocker.patch("notifications.tasks.send_pending_email.delay")
     graphql_client.force_login(user)
 
     conference = ConferenceFactory(
