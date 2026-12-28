@@ -378,6 +378,65 @@ def test_update_submission_failure_keeps_co_speakers(graphql_client, user, mocke
     ]
 
 
+@pytest.mark.parametrize(
+    ("status", "new_co_speaker_emails", "is_allowed"),
+    [
+        (Submission.STATUS.proposed, ["Kept@example.org"], True),
+        (Submission.STATUS.proposed, ["kept@example.org", "added@example.org"], False),
+        (Submission.STATUS.accepted, ["kept@example.org", "added@example.org"], True),
+    ],
+)
+def test_update_submission_co_speakers_after_cfp_deadline(
+    graphql_client, user, status, new_co_speaker_emails, is_allowed
+):
+    conference = ConferenceFactory(
+        topics=("life",),
+        languages=("en",),
+        durations=("10",),
+        active_cfp=False,
+        audience_levels=("adult",),
+        submission_types=("talk",),
+    )
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        status=status,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["en"],
+        conference=conference,
+    )
+    SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="kept@example.org"
+    )
+
+    graphql_client.force_login(user)
+
+    response = _update_submission(
+        graphql_client,
+        submission=submission,
+        new_title=submission.title.data,
+        new_abstract=submission.abstract.data,
+        new_elevator_pitch=submission.elevator_pitch.data,
+        new_co_speaker_emails=new_co_speaker_emails,
+        omit_tags=True,
+    )
+
+    update = response["data"]["updateSubmission"]
+    if is_allowed:
+        assert update["__typename"] == "Submission"
+    else:
+        assert update["errors"]["validationCoSpeakerEmails"] == [
+            "You cannot edit the co-speakers after the call for proposals deadline has passed."
+        ]
+    assert list(submission.co_speakers.values_list("email", flat=True)) == (
+        [email.lower() for email in new_co_speaker_emails]
+        if is_allowed
+        else ["kept@example.org"]
+    )
+
+
 def test_update_submission_with_materials(graphql_client, user):
     conference = ConferenceFactory(
         topics=("life", "diy"),

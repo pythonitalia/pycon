@@ -32,6 +32,10 @@ LINKEDIN_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?linkedin\.com\/")
 MAX_CO_SPEAKERS = 3
 
 
+def _normalize_co_speaker_emails(emails: list[str]) -> list[str]:
+    return list(dict.fromkeys(email.strip().lower() for email in emails))
+
+
 @strawberry.type
 class ProposalMaterialErrors:
     file_id: list[str] = strawberry.field(default_factory=list)
@@ -325,6 +329,14 @@ class UpdateSubmissionInput(BaseSubmissionInput):
                         f"You cannot edit the {field_label} after the call for proposals deadline has passed.",
                     )
 
+            if self.co_speaker_emails is not None and set(
+                _normalize_co_speaker_emails(self.co_speaker_emails)
+            ) != set(submission.co_speakers.values_list("email", flat=True)):
+                errors.add_error(
+                    "co_speaker_emails",
+                    "You cannot edit the co-speakers after the call for proposals deadline has passed.",
+                )
+
         if self.materials:
             if len(self.materials) > 3:
                 errors.add_error(
@@ -352,7 +364,7 @@ UpdateSubmissionOutput = Annotated[
 def _set_co_speakers(
     submission: submission_models.Submission, emails: list[str]
 ) -> None:
-    emails = list(dict.fromkeys(email.strip().lower() for email in emails))
+    emails = _normalize_co_speaker_emails(emails)
     submission.co_speakers.exclude(email__in=emails).delete()
     existing_emails = set(submission.co_speakers.values_list("email", flat=True))
 

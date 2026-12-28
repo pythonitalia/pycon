@@ -15,7 +15,11 @@ from submissions import models
 from users import models as user_models
 from voting import models as voting_models
 
-from .permissions import CanSeeSubmissionPrivateFields, CanSeeSubmissionRestrictedFields
+from .permissions import (
+    CanSeeSubmissionCoSpeakers,
+    CanSeeSubmissionPrivateFields,
+    CanSeeSubmissionRestrictedFields,
+)
 
 if TYPE_CHECKING:
     from api.conferences.types import AudienceLevel, Conference, Duration, Topic
@@ -175,13 +179,11 @@ class Submission:
         )
 
     @strawberry_django.field(
-        only=["conference_id", "status", "speaker_id"],
+        only=["conference_id", "status"],
         prefetch_related=["co_speakers__user__participants"],
     )
     def co_speakers(self, info: Info) -> list[SubmissionSpeaker] | None:
-        if not CanSeeSubmissionRestrictedFields().has_permission(
-            self, info, is_speaker_data=True
-        ):
+        if not CanSeeSubmissionCoSpeakers().has_permission(self, info):
             return None
 
         return [

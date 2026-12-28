@@ -52,6 +52,19 @@ class CanSeeSubmissionRestrictedFields(BasePermission):
         return check_if_user_can_vote(user, conference)
 
 
+class CanSeeSubmissionCoSpeakers(BasePermission):
+    message = "You can't see the co-speakers of this submission"
+
+    def has_permission(self, source, info, **kwargs):
+        if source.status == Submission.STATUS.accepted:
+            return True
+
+        if info.context.request.user.is_staff:
+            return True
+
+        return source.schedule_items.exists()
+
+
 class CanSeeSubmissionPrivateFields(BasePermission):
     message = "You can't see the private fields for this submission"
 

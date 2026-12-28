@@ -132,21 +132,48 @@ def test_voting_closed_and_user_is_authenticated(
 
 
 @pytest.mark.parametrize(
-    ("viewer", "sees_co_speakers", "sees_co_speaker_emails"),
-    [("speaker", True, True), ("co_speaker", True, False), ("voter", False, False)],
+    ("stage", "viewer", "sees_co_speakers", "sees_co_speaker_emails"),
+    [
+        ("proposed", "speaker", False, True),
+        ("proposed", "co_speaker", False, False),
+        ("proposed", "staff", True, True),
+        ("proposed", "voter", False, False),
+        ("accepted", "speaker", True, True),
+        ("accepted", "voter", True, False),
+        ("scheduled", "voter", True, False),
+    ],
 )
 def test_co_speakers_visibility(
-    graphql_client, user, mocker, viewer, sees_co_speakers, sees_co_speaker_emails
+    graphql_client,
+    user,
+    mocker,
+    stage,
+    viewer,
+    sees_co_speakers,
+    sees_co_speaker_emails,
 ):
     mocker.patch(
         "api.submissions.permissions.check_if_user_can_vote", return_value=True
     )
-    submission = _submission(user)
+    submission = _submission(
+        user, status="accepted" if stage == "accepted" else "proposed"
+    )
+    if stage == "scheduled":
+        ScheduleItemFactory(
+            submission=submission,
+            conference=submission.conference,
+            type=ScheduleItem.TYPES.talk,
+        )
     co_speaker = SubmissionCoSpeakerFactory(submission=submission)
     SubmissionCoSpeakerFactory(
         submission=submission, user=None, email="pending@example.org"
     )
-    viewers = {"speaker": user, "co_speaker": co_speaker.user, "voter": UserFactory()}
+    viewers = {
+        "speaker": user,
+        "co_speaker": co_speaker.user,
+        "staff": UserFactory(is_staff=True),
+        "voter": UserFactory(),
+    }
     graphql_client.force_login(viewers[viewer])
 
     response = graphql_client.query(
