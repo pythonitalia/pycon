@@ -1,0 +1,11 @@
+mutation SendMediaPartnerInvitation($input: SendMediaPartnerInvitationInput!) {
+  sendMediaPartnerInvitation(input: $input) {
+    __typename
+    ... on MediaPartnershipBoard {
+      ...MediaPartnershipBoardFragment
+    }
+    ... on SendMediaPartnerInvitationError {
+      message
+    }
+  }
+}

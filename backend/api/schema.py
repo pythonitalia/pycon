@@ -28,6 +28,7 @@ from .sponsors.schema import SponsorsMutation
 from .visa.query import VisaQuery
 from .visa.mutation import VisaMutation
 from .reviews.schema import ReviewsQuery, ReviewsMutations
+from .media_partners.schema import MediaPartnersQuery, MediaPartnersMutation
 
 
 @strawberry.type
@@ -46,6 +47,7 @@ class Query(
     CMSQuery,
     VisaQuery,
     ReviewsQuery,
+    MediaPartnersQuery,
 ):
     pass
 
@@ -68,6 +70,7 @@ class Mutation(
     SponsorsMutation,
     VisaMutation,
     ReviewsMutations,
+    MediaPartnersMutation,
 ):
     pass
 

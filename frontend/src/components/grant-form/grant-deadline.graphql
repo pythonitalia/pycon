@@ -5,6 +5,7 @@ query GrantDeadline($conference: String!) {
       id
       start
       end
+      endsAnywhereOnEarth
       status
     }
     form(purpose: GRANT) {

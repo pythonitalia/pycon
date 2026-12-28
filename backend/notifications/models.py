@@ -48,6 +48,11 @@ class EmailTemplateIdentifier(models.TextChoices):
 
     sponsorship_brochure = "sponsorship_brochure", _("Sponsorship brochure")
 
+    media_partner_invitation = (
+        "media_partner_invitation",
+        _("Media partner invitation"),
+    )
+
     visa_invitation_letter_download = (
         "visa_invitation_letter_download",
         _("Visa invitation letter download"),
@@ -163,6 +168,13 @@ class EmailTemplate(TimeStampedModel):
             *BASE_PLACEHOLDERS,
             "brochure_url",
             "conference_name",
+        ],
+        EmailTemplateIdentifier.media_partner_invitation: [
+            *BASE_PLACEHOLDERS,
+            "conference_name",
+            "community_name",
+            "contact_name",
+            "language",
         ],
         EmailTemplateIdentifier.visa_invitation_letter_download: [
             *BASE_PLACEHOLDERS,
@@ -403,7 +415,19 @@ class SentEmail(TimeStampedModel):
         self.status = self.Status.sent
         self.sent_at = timezone.now()
         self.message_id = message_id
-        self.save(update_fields=["status", "sent_at", "message_id"])
+        self.body = ""
+        self.text_body = ""
+        self.placeholders = {}
+        self.save(
+            update_fields=[
+                "status",
+                "sent_at",
+                "message_id",
+                "body",
+                "text_body",
+                "placeholders",
+            ]
+        )
 
     def mark_as_failed(self):
         self.status = self.Status.failed

@@ -18,6 +18,7 @@ from pytest import mark
 import zoneinfo
 
 from api.conferences.types import DeadlineStatus
+from api.tests.fixtures import NewGraphQLClient
 
 
 pytestmark = mark.django_db
@@ -119,9 +120,10 @@ def test_get_conference_deadlines_ordered_by_start_date(
     } == resp["data"]["conference"]["deadlines"][2]
 
 
+@pytest.mark.parametrize("ends_anywhere_on_earth", [True, False])
 def test_get_conference_single_deadline(
-    graphql_client,
-):
+    graphql_client: NewGraphQLClient, ends_anywhere_on_earth: bool
+) -> None:
     now = timezone.now()
 
     conference = ConferenceFactory(timezone=zoneinfo.ZoneInfo("America/Los_Angeles"))
@@ -131,6 +133,7 @@ def test_get_conference_single_deadline(
         end=now,
         conference=conference,
         type="cfp",
+        ends_anywhere_on_earth=ends_anywhere_on_earth,
     )
 
     resp = graphql_client.query(
@@ -140,6 +143,7 @@ def test_get_conference_single_deadline(
                 deadline(type: "cfp") {
                     start
                     end
+                    endsAnywhereOnEarth
                     type
                 }
             }
@@ -151,6 +155,7 @@ def test_get_conference_single_deadline(
     assert {
         "start": deadline_cfp.start.isoformat(),
         "end": deadline_cfp.end.isoformat(),
+        "endsAnywhereOnEarth": ends_anywhere_on_earth,
         "type": "cfp",
     } == resp["data"]["conference"]["deadline"]
 

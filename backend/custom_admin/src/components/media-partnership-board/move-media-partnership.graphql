@@ -1,0 +1,11 @@
+mutation MoveMediaPartnership($input: MoveMediaPartnershipInput!) {
+  moveMediaPartnership(input: $input) {
+    __typename
+    ... on MediaPartnershipBoard {
+      ...MediaPartnershipBoardFragment
+    }
+    ... on MoveMediaPartnershipError {
+      message
+    }
+  }
+}

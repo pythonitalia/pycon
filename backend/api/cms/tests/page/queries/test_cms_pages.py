@@ -1,6 +1,13 @@
-from wagtail.models import PageViewRestriction
+import datetime
+from collections.abc import Callable
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from wagtail.models import Locale, PageViewRestriction
 import pytest
 from api.cms.tests.factories import GenericPageFactory, SiteFactory
+from api.tests.fixtures import NewGraphQLClient
+from conferences.tests.factories import ConferenceFactory, DeadlineFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -110,3 +117,55 @@ def test_pages_site_not_found(graphql_client):
     )
 
     assert response["data"] == {"cmsPages": []}
+
+
+def test_pages_share_one_deadline_lookup(
+    graphql_client: NewGraphQLClient, locale: Callable[[str], Locale]
+) -> None:
+    DeadlineFactory(
+        conference=ConferenceFactory(hostname="pycon"),
+        type="cfp",
+        end=datetime.datetime(2027, 1, 15, 12, tzinfo=datetime.UTC),
+    )
+    parent = GenericPageFactory()
+    parent.save_revision().publish()
+    for slug in ["cfp", "grants"]:
+        GenericPageFactory(
+            slug=slug,
+            locale=locale("en"),
+            parent=parent,
+            body__0__text_section__title__value="Until {{deadline:cfp}}",
+        ).save_revision().publish()
+    SiteFactory(hostname="pycon", port=80, root_page=parent)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = graphql_client.query(
+            """
+            query Pages ($hostname: String!, $language: String!) {
+                cmsPages(hostname: $hostname, language: $language){
+                    body {
+                        ...on TextSection {
+                            title
+                        }
+                    }
+                }
+            }
+            """,
+            variables={"hostname": "pycon", "language": "en"},
+        )
+
+    assert response["data"]["cmsPages"] == [
+        {"body": []},
+        {"body": [{"title": "Until January 15, 2027"}]},
+        {"body": [{"title": "Until January 15, 2027"}]},
+    ]
+    assert (
+        len(
+            [
+                query
+                for query in queries.captured_queries
+                if '"conferences_deadline"' in query["sql"]
+            ]
+        )
+        == 1
+    )
