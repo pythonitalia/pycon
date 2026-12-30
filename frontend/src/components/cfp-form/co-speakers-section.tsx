@@ -52,7 +52,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
       </CardPart>
 
       <CardPart background="milk" contentAlign="left">
-        <Text size={3}>
+        <Text size={2}>
           <FormattedMessage
             id="cfp.coSpeakers.description"
             values={{ max: MAX_CO_SPEAKERS }}
