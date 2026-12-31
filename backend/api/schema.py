@@ -27,6 +27,7 @@ from .cms.schema import CMSQuery
 from .sponsors.schema import SponsorsMutation
 from .visa.query import VisaQuery
 from .visa.mutation import VisaMutation
+from .reviews.schema import ReviewsQuery, ReviewsMutations
 from .media_partners.schema import MediaPartnersQuery, MediaPartnersMutation
 
 
@@ -45,6 +46,7 @@ class Query(
     UserQuery,
     CMSQuery,
     VisaQuery,
+    ReviewsQuery,
     MediaPartnersQuery,
 ):
     pass
@@ -67,6 +69,7 @@ class Mutation(
     AssociationMembershipMutation,
     SponsorsMutation,
     VisaMutation,
+    ReviewsMutations,
     MediaPartnersMutation,
 ):
     pass

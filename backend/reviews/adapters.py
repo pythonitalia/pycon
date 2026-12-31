@@ -50,6 +50,8 @@ def _scored_vote_count(review_session_id: int) -> Count:
 class ReviewAdapter(Protocol):
     """Protocol defining the interface for review type adapters."""
 
+    votes_are_blind: bool
+
     @property
     def shortlist_template(self) -> str:
         """Template name for the shortlist view."""
@@ -96,6 +98,16 @@ class ReviewAdapter(Protocol):
         """Return template context for the individual item review view."""
         ...
 
+    def get_item(
+        self, review_session: ReviewSession, item_id: int | str
+    ) -> Submission | Grant | None:
+        """Return the item if it can be reviewed in this session."""
+        ...
+
+    def get_used_tags(self, review_session: ReviewSession) -> QuerySet[SubmissionTag]:
+        """Return the tags reviewers can filter the session's items by."""
+        ...
+
     def get_next_to_review_item_id(
         self,
         review_session: ReviewSession,
@@ -118,6 +130,8 @@ class ReviewAdapter(Protocol):
 
 class ProposalsReviewAdapter:
     """Adapter for handling Proposals (Submissions) reviews."""
+
+    votes_are_blind = False
 
     @property
     def shortlist_template(self) -> str:
@@ -275,16 +289,6 @@ class ProposalsReviewAdapter:
         existing_comment = request.GET.get("comment", "")
         tags_already_excluded = request.GET.get("exclude", "").split(",")
 
-        used_tags = (
-            Submission.objects.filter(
-                conference_id=proposal.conference_id,
-            )
-            .values_list("tags__id", flat=True)
-            .distinct()
-        )
-
-        tags_to_filter = SubmissionTag.objects.filter(id__in=used_tags).order_by("name")
-
         return dict(
             admin_site.each_context(request),
             proposal=proposal,
@@ -308,13 +312,38 @@ class ProposalsReviewAdapter:
                 user_id=proposal.speaker_id,
                 conference=proposal.conference,
             ).first(),
-            tags_to_filter=tags_to_filter,
+            tags_to_filter=self.get_used_tags(review_session),
             tags_already_excluded=tags_already_excluded,
             seen=request.GET.get("seen", "").split(","),
             existing_comment=existing_comment,
             review_session_repr=str(review_session),
             title=f"Proposal Review: {proposal.title.localize('en')}",
         )
+
+    def get_item(
+        self, review_session: ReviewSession, item_id: int | str
+    ) -> Submission | None:
+        return (
+            Submission.objects.non_cancelled()
+            .for_conference(review_session.conference_id)
+            .select_related(
+                "speaker", "conference", "type", "audience_level", "duration"
+            )
+            .prefetch_related(
+                "languages",
+                Prefetch("tags", queryset=SubmissionTag.objects.order_by("name")),
+            )
+            .filter(id=item_id)
+            .first()
+        )
+
+    def get_used_tags(self, review_session: ReviewSession) -> QuerySet[SubmissionTag]:
+        used_tag_ids = (
+            Submission.objects.for_conference(review_session.conference_id)
+            .values_list("tags__id", flat=True)
+            .distinct()
+        )
+        return SubmissionTag.objects.filter(id__in=used_tag_ids).order_by("name")
 
     def get_next_to_review_item_id(
         self,
@@ -363,6 +392,8 @@ class ProposalsReviewAdapter:
 
 class GrantsReviewAdapter:
     """Adapter for handling Grants (Financial Aid) reviews."""
+
+    votes_are_blind = True
 
     @property
     def shortlist_template(self) -> str:
@@ -674,6 +705,22 @@ class GrantsReviewAdapter:
                 conference=grant.conference,
             ).first(),
         )
+
+    def get_item(
+        self, review_session: ReviewSession, item_id: int | str
+    ) -> Grant | None:
+        return (
+            Grant.objects.for_conference(review_session.conference_id)
+            .select_related("conference", "form_answer__form")
+            .filter(id=item_id)
+            .first()
+        )
+
+    def get_used_tags(
+        self,
+        review_session: ReviewSession,  # noqa: ARG002 - unused, kept for interface consistency
+    ) -> QuerySet[SubmissionTag]:
+        return SubmissionTag.objects.none()
 
     def get_next_to_review_item_id(
         self,
