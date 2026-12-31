@@ -379,15 +379,27 @@ def test_update_submission_failure_keeps_co_speakers(graphql_client, user, mocke
 
 
 @pytest.mark.parametrize(
-    ("status", "new_co_speaker_emails", "is_allowed"),
+    ("status", "new_co_speaker_emails", "is_allowed", "expected_emails"),
     [
-        (Submission.STATUS.proposed, ["Kept@example.org"], True),
-        (Submission.STATUS.proposed, ["kept@example.org", "added@example.org"], False),
-        (Submission.STATUS.accepted, ["kept@example.org", "added@example.org"], True),
+        (Submission.STATUS.proposed, ["Kept@example.org"], True, ["kept@example.org"]),
+        (Submission.STATUS.proposed, None, True, ["kept@example.org"]),
+        (
+            Submission.STATUS.proposed,
+            ["kept@example.org", "added@example.org"],
+            False,
+            ["kept@example.org"],
+        ),
+        (Submission.STATUS.proposed, [], False, ["kept@example.org"]),
+        (
+            Submission.STATUS.accepted,
+            ["kept@example.org", "added@example.org"],
+            True,
+            ["kept@example.org", "added@example.org"],
+        ),
     ],
 )
 def test_update_submission_co_speakers_after_cfp_deadline(
-    graphql_client, user, status, new_co_speaker_emails, is_allowed
+    graphql_client, user, status, new_co_speaker_emails, is_allowed, expected_emails
 ):
     conference = ConferenceFactory(
         topics=("life",),
@@ -430,10 +442,8 @@ def test_update_submission_co_speakers_after_cfp_deadline(
         assert update["errors"]["validationCoSpeakerEmails"] == [
             "You cannot edit the co-speakers after the call for proposals deadline has passed."
         ]
-    assert list(submission.co_speakers.values_list("email", flat=True)) == (
-        [email.lower() for email in new_co_speaker_emails]
-        if is_allowed
-        else ["kept@example.org"]
+    assert (
+        list(submission.co_speakers.values_list("email", flat=True)) == expected_emails
     )
 
 
