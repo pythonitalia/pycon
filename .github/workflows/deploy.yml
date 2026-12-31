@@ -67,12 +67,17 @@ jobs:
         run: |
           hash=$(git rev-list -1 HEAD -- frontend)
           echo "githash=$hash" >> $GITHUB_OUTPUT
-      - name: Check if commit is already on ECR
+      - name: Check if commit is already built
         id: image
         run: |
           set +e
-          aws ecr describe-images --repository-name=pythonit/${{ fromJSON('["pastaporto", "production"]')[github.ref == 'refs/heads/main'] }}-pycon-frontend --image-ids=imageTag=${{ steps.git.outputs.githash }}
-          if [[ $? == 0 ]]; then
+          aws ecr describe-images --repository-name=pythonit/$TF_WORKSPACE-pycon-frontend --image-ids=imageTag=${{ steps.git.outputs.githash }}
+          built=$?
+          if [[ $built == 0 && $TF_WORKSPACE != "production" ]]; then
+            aws s3api head-object --bucket pythonit-$TF_WORKSPACE-pycon-frontend-code --key ${{ steps.git.outputs.githash }}.zip
+            built=$?
+          fi
+          if [[ $built == 0 ]]; then
             echo "image_exists=1" >> $GITHUB_OUTPUT
           else
             echo "image_exists=0" >> $GITHUB_OUTPUT
@@ -239,4 +244,20 @@ jobs:
         uses: ./.github/actions/wait-for-deployment
         with:
           url: https://${{ fromJSON('["pastaporto-frontend", "frontend"]')[github.ref == 'refs/heads/main'] }}.pycon.it/api/health
+          githash: ${{ needs.check-frontend-build.outputs.githash }}
+
+  wait-fe-web-function-update:
+    name: Wait frontend web function deployment
+    runs-on: ubuntu-24.04
+    needs: [deploy-fe, check-frontend-build]
+    if: always() && github.ref != 'refs/heads/main' && !cancelled() && !failure() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Wait stable deployment
+        uses: ./.github/actions/wait-for-deployment
+        with:
+          url: https://pastaporto-frontend-lambda.pycon.it/api/health
           githash: ${{ needs.check-frontend-build.outputs.githash }}

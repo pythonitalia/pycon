@@ -3,3 +3,9 @@ variable "logs_group_name" {}
 variable "server_ip" {}
 variable "cf_domain_name" {}
 variable "cf_hosted_zone_id" {}
+variable "vpc_id" {}
+variable "public_subnets_ids" {}
+variable "server_security_group_id" {}
+variable "certificate_arn" {}
+variable "web_function_enabled" {}
+variable "web_function_code_bucket_name" {}

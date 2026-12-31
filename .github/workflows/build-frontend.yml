@@ -63,3 +63,51 @@ jobs:
             GIT_HASH=${{ inputs.githash }}
           secrets: |
             "sentry_auth_token=${{ steps.vars.outputs.sentry_auth_token }}"
+
+  build-web-function:
+    name: Build web function
+    if: inputs.tf_environment != 'production'
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ secrets.aws_access_key_id }}
+          aws-secret-access-key: ${{ secrets.aws_secret_access_key }}
+          aws-region: eu-central-1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        name: Install pnpm
+        with:
+          run_install: false
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.10.0'
+          cache: 'pnpm'
+          cache-dependency-path: 'frontend/pnpm-lock.yaml'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: |
+          export CMS_HOSTNAME=$(aws ssm get-parameter --output text --query Parameter.Value --with-decryption --name /pythonit/${{ inputs.tf_environment }}/pycon-frontend/cms-hostname)
+          export CONFERENCE_CODE=$(aws ssm get-parameter --output text --query Parameter.Value --with-decryption --name /pythonit/${{ inputs.tf_environment }}/pycon-frontend/conference-code)
+          export SENTRY_AUTH_TOKEN=$(aws ssm get-parameter --output text --query Parameter.Value --with-decryption --name /pythonit/${{ inputs.tf_environment }}/common/sentry-auth-token)
+          echo "::add-mask::$SENTRY_AUTH_TOKEN"
+
+          pnpm run build
+          ./bundle-web-function.sh
+        env:
+          API_URL_SERVER: https://${{ inputs.tf_environment }}-admin.pycon.it
+          NEXT_PUBLIC_SITE_URL: ${{ inputs.tf_environment }}-frontend-lambda.pycon.it
+          CMS_ADMIN_HOST: ${{ inputs.tf_environment }}-admin.pycon.it
+          GIT_HASH: ${{ inputs.githash }}
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Upload
+        run: aws s3 cp .next/web-function.zip s3://pythonit-${{ inputs.tf_environment }}-pycon-frontend-code/${{ inputs.githash }}.zip
