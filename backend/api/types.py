@@ -154,6 +154,11 @@ class NotFound:
 
 
 @strawberry.type
+class VotingClosed:
+    message: str = "Voting is closed for this session"
+
+
+@strawberry.type
 class NoAdmissionTicket:
     message: str = "User does not have admission ticket"
 

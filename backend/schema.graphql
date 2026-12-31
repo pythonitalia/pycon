@@ -1027,6 +1027,7 @@ enum PretixOrderStatus {
 type PreviousGrant {
   conference: String!
   status: String!
+  adminUrl: String!
 }
 
 type PriceCard {
@@ -2085,12 +2086,16 @@ input VoteInput {
   privateComment: String = null
 }
 
-union VoteResult = ReviewProposal | ReviewGrant | NotFound
+union VoteResult = ReviewProposal | ReviewGrant | NotFound | VotingClosed
 
 type VoteType {
   id: ID!
   value: Int!
   submission: Submission!
+}
+
+type VotingClosed {
+  message: String!
 }
 
 type Voucher {
