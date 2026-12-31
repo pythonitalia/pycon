@@ -329,13 +329,16 @@ class UpdateSubmissionInput(BaseSubmissionInput):
                         f"You cannot edit the {field_label} after the call for proposals deadline has passed.",
                     )
 
-            if self.co_speaker_emails is not None and set(
-                _normalize_co_speaker_emails(self.co_speaker_emails)
-            ) != set(submission.co_speakers.values_list("email", flat=True)):
-                errors.add_error(
-                    "co_speaker_emails",
-                    "You cannot edit the co-speakers after the call for proposals deadline has passed.",
+            if self.co_speaker_emails is not None:
+                new_emails = set(_normalize_co_speaker_emails(self.co_speaker_emails))
+                current_emails = set(
+                    submission.co_speakers.values_list("email", flat=True)
                 )
+                if new_emails != current_emails:
+                    errors.add_error(
+                        "co_speaker_emails",
+                        "You cannot edit the co-speakers after the call for proposals deadline has passed.",
+                    )
 
         if self.materials:
             if len(self.materials) > 3:
