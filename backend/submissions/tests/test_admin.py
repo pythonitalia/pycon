@@ -160,11 +160,15 @@ def test_apply_and_notify_status_change(rf, mocker):
 
 
 @pytest.mark.parametrize(
-    ("new_email", "is_valid"),
-    [("Co-Speaker@Example.org", False), ("other@example.org", True)],
+    ("new_emails", "is_valid"),
+    [
+        (["Co-Speaker@Example.org"], False),
+        (["other@example.org"], True),
+        (["new@example.org", "New@Example.org"], False),
+    ],
 )
 def test_co_speaker_inline_compares_emails_ignoring_case(
-    rf, admin_superuser, new_email, is_valid
+    rf, admin_superuser, new_emails, is_valid
 ):
     co_speaker = SubmissionCoSpeakerFactory(user=None, email="co-speaker@example.org")
     submission = co_speaker.submission
@@ -177,13 +181,16 @@ def test_co_speaker_inline_compares_emails_ignoring_case(
 
     formset = formset_class(
         data={
-            f"{prefix}-TOTAL_FORMS": "2",
+            f"{prefix}-TOTAL_FORMS": str(1 + len(new_emails)),
             f"{prefix}-INITIAL_FORMS": "1",
             f"{prefix}-0-id": co_speaker.id,
             f"{prefix}-0-submission": submission.id,
             f"{prefix}-0-email": co_speaker.email,
-            f"{prefix}-1-submission": submission.id,
-            f"{prefix}-1-email": new_email,
+            **{
+                f"{prefix}-{index}-{field}": value
+                for index, email in enumerate(new_emails, start=1)
+                for field, value in (("submission", submission.id), ("email", email))
+            },
         },
         instance=submission,
     )

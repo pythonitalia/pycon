@@ -8,7 +8,7 @@ from model_utils.models import TimeStampedModel
 
 from api.helpers.ids import encode_hashid
 from i18n.fields import I18nCharField, I18nTextField
-from users.models import User
+from users.models import CASE_INSENSITIVE_COLLATION, User
 
 from .querysets import SubmissionCoSpeakerQuerySet, SubmissionQuerySet
 
@@ -250,7 +250,7 @@ class SubmissionCoSpeaker(TimeStampedModel):
         verbose_name=_("submission"),
         related_name="co_speakers",
     )
-    email = models.EmailField(_("email"))
+    email = models.EmailField(_("email"), db_collation=CASE_INSENSITIVE_COLLATION)
     user = models.ForeignKey(
         "users.User",
         on_delete=models.CASCADE,
@@ -263,11 +263,10 @@ class SubmissionCoSpeaker(TimeStampedModel):
     objects = SubmissionCoSpeakerQuerySet().as_manager()
 
     def save(self, *args, **kwargs):
-        # Lowercased so the unique constraint ignores case.
-        self.email = self.email.strip().lower()
+        self.email = self.email.strip()
 
         if not self.user_id or self._email_changed():
-            self.user = User.objects.filter(email__iexact=self.email).first()
+            self.user = User.objects.filter(email=self.email).first()
 
         super().save(*args, **kwargs)
 

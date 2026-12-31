@@ -11,6 +11,8 @@ from custom_admin.admin import (
 from import_export.resources import ModelResource
 
 from django import forms
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
 from django.db import transaction
 from django.contrib import admin, messages
 from django.utils.html import mark_safe
@@ -218,14 +220,23 @@ class ProposalMaterialInline(admin.TabularInline):
     autocomplete_fields = ("file",)
 
 
-class SubmissionCoSpeakerForm(forms.ModelForm):
-    def clean_email(self):
-        return self.cleaned_data["email"].lower()
+class SubmissionCoSpeakerFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+
+        # The formset's own duplicate check compares emails case-sensitively.
+        emails = [
+            form.cleaned_data["email"].lower()
+            for form in self.forms
+            if form.cleaned_data.get("email") and not self._should_delete_form(form)
+        ]
+        if len(emails) != len(set(emails)):
+            raise ValidationError(_("Each co-speaker email can only be added once."))
 
 
 class SubmissionCoSpeakerInline(admin.TabularInline):
     model = SubmissionCoSpeaker
-    form = SubmissionCoSpeakerForm
+    formset = SubmissionCoSpeakerFormSet
     extra = 0
     readonly_fields = ("user",)
 

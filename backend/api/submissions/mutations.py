@@ -33,7 +33,11 @@ MAX_CO_SPEAKERS = 2
 
 
 def _normalize_co_speaker_emails(emails: list[str]) -> list[str]:
-    return list(dict.fromkeys(email.strip().lower() for email in emails))
+    emails_by_lowercase: dict[str, str] = {}
+    for email in emails:
+        email = email.strip()
+        emails_by_lowercase.setdefault(email.lower(), email)
+    return list(emails_by_lowercase.values())
 
 
 @strawberry.type
@@ -330,10 +334,14 @@ class UpdateSubmissionInput(BaseSubmissionInput):
                     )
 
             if self.co_speaker_emails is not None:
-                new_emails = set(_normalize_co_speaker_emails(self.co_speaker_emails))
-                current_emails = set(
-                    submission.co_speakers.values_list("email", flat=True)
-                )
+                new_emails = {
+                    email.lower()
+                    for email in _normalize_co_speaker_emails(self.co_speaker_emails)
+                }
+                current_emails = {
+                    email.lower()
+                    for email in submission.co_speakers.values_list("email", flat=True)
+                }
                 if new_emails != current_emails:
                     errors.add_error(
                         "co_speaker_emails",
@@ -369,10 +377,13 @@ def _set_co_speakers(
 ) -> None:
     emails = _normalize_co_speaker_emails(emails)
     submission.co_speakers.exclude(email__in=emails).delete()
-    existing_emails = set(submission.co_speakers.values_list("email", flat=True))
+    existing_emails = {
+        email.lower()
+        for email in submission.co_speakers.values_list("email", flat=True)
+    }
 
     for email in emails:
-        if email in existing_emails:
+        if email.lower() in existing_emails:
             continue
 
         co_speaker = submission_models.SubmissionCoSpeaker.objects.create(

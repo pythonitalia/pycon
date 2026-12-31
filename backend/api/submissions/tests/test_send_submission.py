@@ -1347,7 +1347,7 @@ def test_submit_talk_with_co_speakers(
 
     talk = Submission.objects.get_by_hashid(resp["data"]["sendSubmission"]["id"])
     assert [(c.email, c.user_id) for c in talk.co_speakers.all()] == [
-        ("co-speaker@example.org", existing_user.id),
+        ("Co-Speaker@example.org", existing_user.id),
         ("new@example.org", None),
     ]
     co_speaker_emails = sent_emails().filter(

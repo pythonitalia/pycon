@@ -8,10 +8,15 @@ from helpers.constants import GENDERS
 
 from .managers import UserManager
 
+# Postgres collation, created by a users migration, that ignores case.
+CASE_INSENSITIVE_COLLATION = "case_insensitive"
+
 
 class User(AbstractBaseUser, PermissionsMixin):
     username = models.CharField(_("username"), max_length=100, null=True, blank=True)
-    email = models.EmailField(_("email address"), unique=True)
+    email = models.EmailField(
+        _("email address"), unique=True, db_collation=CASE_INSENSITIVE_COLLATION
+    )
     full_name = models.CharField(_("full name"), max_length=300, blank=True)
     name = models.CharField(_("name"), max_length=300, blank=True)
 

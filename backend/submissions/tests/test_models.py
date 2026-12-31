@@ -1,6 +1,8 @@
 from submissions.models import Submission, SubmissionCoSpeaker
 from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 from users.tests.factories import UserFactory
+import pytest
+from django.db import IntegrityError, transaction
 from pytest import mark
 
 from i18n.strings import LazyI18nString
@@ -62,15 +64,25 @@ def test_pending_status_not_automatically_synced():
     )  # Should remain unchanged
 
 
-def test_co_speaker_email_is_lowercased_and_linked_to_existing_account():
+def test_co_speaker_email_keeps_its_case_and_links_existing_account():
     user = UserFactory(email="co-speaker@example.org")
 
     co_speaker = SubmissionCoSpeaker.objects.create(
         submission=SubmissionFactory(), email=" Co-Speaker@Example.org "
     )
 
-    assert co_speaker.email == "co-speaker@example.org"
+    assert co_speaker.email == "Co-Speaker@Example.org"
     assert co_speaker.user == user
+
+
+def test_co_speaker_email_is_unique_per_submission_ignoring_case():
+    co_speaker = SubmissionCoSpeakerFactory(user=None, email="ester@example.org")
+    SubmissionCoSpeakerFactory(user=None, email="Ester@Example.org")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        SubmissionCoSpeakerFactory(
+            submission=co_speaker.submission, user=None, email="Ester@Example.org"
+        )
 
 
 @mark.parametrize(

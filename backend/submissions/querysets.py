@@ -19,6 +19,4 @@ class SubmissionQuerySet(ConferenceQuerySetMixin, models.QuerySet):
 
 class SubmissionCoSpeakerQuerySet(models.QuerySet):
     def link_pending_to_user(self, user):
-        return self.filter(user__isnull=True, email__iexact=user.email).update(
-            user=user
-        )
+        return self.filter(user__isnull=True, email=user.email).update(user=user)

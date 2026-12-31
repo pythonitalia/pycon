@@ -277,9 +277,9 @@ def test_update_submission_without_tags_keeps_existing_tags(graphql_client, user
     [
         (None, ["kept@example.org", "removed@example.org"], []),
         (
+            ["Kept@example.org", "Added@example.org"],
             ["kept@example.org", "Added@example.org"],
-            ["kept@example.org", "added@example.org"],
-            ["added@example.org"],
+            ["Added@example.org"],
         ),
     ],
 )
