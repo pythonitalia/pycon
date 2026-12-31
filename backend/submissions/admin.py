@@ -227,7 +227,7 @@ class SubmissionCoSpeakerInline(admin.TabularInline):
     model = SubmissionCoSpeaker
     form = SubmissionCoSpeakerForm
     extra = 0
-    autocomplete_fields = ("user",)
+    readonly_fields = ("user",)
 
 
 @admin.register(Submission)

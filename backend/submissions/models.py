@@ -266,10 +266,21 @@ class SubmissionCoSpeaker(TimeStampedModel):
         # Lowercased so the unique constraint ignores case.
         self.email = self.email.strip().lower()
 
-        if not self.user_id:
+        if not self.user_id or self._email_changed():
             self.user = User.objects.filter(email__iexact=self.email).first()
 
         super().save(*args, **kwargs)
+
+    def _email_changed(self) -> bool:
+        if self._state.adding:
+            return False
+
+        stored_email = (
+            SubmissionCoSpeaker.objects.filter(pk=self.pk)
+            .values_list("email", flat=True)
+            .first()
+        )
+        return stored_email != self.email
 
     def __str__(self):
         return f"{self.email} for {self.submission.title}"

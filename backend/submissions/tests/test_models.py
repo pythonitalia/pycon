@@ -1,5 +1,5 @@
 from submissions.models import Submission, SubmissionCoSpeaker
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 from users.tests.factories import UserFactory
 from pytest import mark
 
@@ -71,3 +71,27 @@ def test_co_speaker_email_is_lowercased_and_linked_to_existing_account():
 
     assert co_speaker.email == "co-speaker@example.org"
     assert co_speaker.user == user
+
+
+@mark.parametrize(
+    ("new_email", "expected_user"),
+    [
+        ("linked@example.org", "linked"),
+        ("Other@Example.org", "other"),
+        ("nobody@example.org", None),
+    ],
+)
+def test_co_speaker_user_follows_email_changes(new_email, expected_user):
+    users = {
+        "linked": UserFactory(email="linked-account@example.org"),
+        "other": UserFactory(email="other@example.org"),
+    }
+    co_speaker = SubmissionCoSpeakerFactory(
+        user=users["linked"], email="linked@example.org"
+    )
+
+    co_speaker.email = new_email
+    co_speaker.save()
+
+    co_speaker.refresh_from_db()
+    assert co_speaker.user == users.get(expected_user)
