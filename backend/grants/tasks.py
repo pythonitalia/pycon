@@ -6,7 +6,10 @@ from django.conf import settings
 from django.utils import timezone
 
 from conferences.models.conference_voucher import ConferenceVoucher
-from conferences.vouchers import create_conference_voucher
+from conferences.vouchers import (
+    change_conference_voucher_type,
+    create_conference_voucher,
+)
 from grants.models import Grant
 from integrations import slack
 from notifications.models import EmailTemplate, EmailTemplateIdentifier
@@ -57,10 +60,8 @@ def create_and_send_voucher_to_grantee(*, grant_id: int) -> None:
                 )
             return
         if conference_voucher.voucher_type == ConferenceVoucher.VoucherType.CO_SPEAKER:
-            conference_voucher.voucher_type = ConferenceVoucher.VoucherType.GRANT
-            conference_voucher.voucher_email_sent_at = None
-            conference_voucher.save(
-                update_fields=["voucher_type", "voucher_email_sent_at"]
+            change_conference_voucher_type(
+                conference_voucher, ConferenceVoucher.VoucherType.GRANT
             )
             send_conference_voucher_email.delay(
                 conference_voucher_id=conference_voucher.id

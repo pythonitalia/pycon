@@ -576,6 +576,7 @@ def test_create_and_send_voucher_to_grantee_queues_email_when_voucher_exists_but
 
 def test_create_and_send_voucher_to_grantee_upgrades_co_speaker(mocker):
     mock_create = mocker.patch("conferences.vouchers.create_voucher")
+    mock_update = mocker.patch("conferences.vouchers.update_voucher")
     mock_send_email = mocker.patch("conferences.tasks.send_conference_voucher_email")
 
     grant = GrantFactory(status=Grant.Status.confirmed)
@@ -583,6 +584,7 @@ def test_create_and_send_voucher_to_grantee_upgrades_co_speaker(mocker):
         conference=grant.conference,
         user=grant.user,
         voucher_type=ConferenceVoucher.VoucherType.CO_SPEAKER,
+        pretix_voucher_id=456,
     )
 
     create_and_send_voucher_to_grantee(grant_id=grant.id)
@@ -591,6 +593,13 @@ def test_create_and_send_voucher_to_grantee_upgrades_co_speaker(mocker):
     assert voucher.voucher_type == ConferenceVoucher.VoucherType.GRANT
 
     mock_create.assert_not_called()
+    mock_update.assert_called_once_with(
+        conference=grant.conference,
+        voucher_id=456,
+        tag=ConferenceVoucher.VoucherType.GRANT,
+        price_mode="set",
+        value="0.00",
+    )
     mock_send_email.delay.assert_called_once_with(conference_voucher_id=voucher.id)
 
 
