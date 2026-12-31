@@ -156,8 +156,8 @@ def test_send_co_speaker_added_email(sent_emails, settings, has_account):
     settings.FRONTEND_URL = "https://pycon.it"
     submission = SubmissionFactory(
         conference__name=LazyI18nString({"en": "Conf"}),
-        title=LazyI18nString({"en": "Title"}),
-        speaker__full_name="Marco",
+        title=LazyI18nString({"en": "<a href='https://x'>Title</a>"}),
+        speaker__full_name="Marco & <b>co</b>",
         languages=["en"],
     )
     co_speaker = SubmissionCoSpeakerFactory(
@@ -180,9 +180,37 @@ def test_send_co_speaker_added_email(sent_emails, settings, has_account):
     assert sent_email.placeholders == {
         "conference_name": "Conf",
         "user_name": "Ester" if has_account else "there",
-        "speaker_name": "Marco",
-        "proposal_title": "Title",
+        "speaker_name": "Marco &amp; &lt;b&gt;co&lt;/b&gt;",
+        "proposal_title": "&lt;a href=&#x27;https://x&#x27;&gt;Title&lt;/a&gt;",
         "proposal_url": f"https://pycon.it/submission/{submission.hashid}",
         "has_account": has_account,
         "signup_url": "https://pycon.it/signup",
     }
+
+
+@pytest.mark.parametrize("same_submission,expected_emails", [(True, 1), (False, 2)])
+def test_send_co_speaker_added_email_once_per_submission_and_email(
+    sent_emails, same_submission, expected_emails
+):
+    submission = SubmissionFactory(languages=["en"])
+    EmailTemplateFactory(
+        conference=submission.conference,
+        identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
+    )
+    removed_co_speaker = SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="ester@example.org"
+    )
+    send_co_speaker_added_email(co_speaker_id=removed_co_speaker.id)
+    removed_co_speaker.delete()
+
+    readded_submission = (
+        submission
+        if same_submission
+        else SubmissionFactory(conference=submission.conference, languages=["en"])
+    )
+    readded_co_speaker = SubmissionCoSpeakerFactory(
+        submission=readded_submission, user=None, email="Ester@example.org"
+    )
+    send_co_speaker_added_email(co_speaker_id=readded_co_speaker.id)
+
+    assert sent_emails().count() == expected_emails

@@ -1,8 +1,9 @@
 from urllib.parse import urljoin
 
 from django.conf import settings
+from django.utils.html import escape
 
-from notifications.models import EmailTemplate, EmailTemplateIdentifier
+from notifications.models import EmailTemplate, EmailTemplateIdentifier, SentEmail
 from integrations import slack
 from grants.tasks import get_name
 from users.models import User
@@ -145,20 +146,30 @@ def send_co_speaker_added_email(*, co_speaker_id):
     conference = proposal.conference
     language_code = proposal.languages.first().code
 
+    recipient_email = co_speaker.user.email if co_speaker.user else co_speaker.email
+    proposal_url = urljoin(settings.FRONTEND_URL, f"/submission/{proposal.hashid}")
+
+    # Removing and re-adding a co-speaker must not email them again.
+    if SentEmail.objects.filter(
+        email_template__identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
+        recipient_email__iexact=recipient_email,
+        placeholders__proposal_url=proposal_url,
+    ).exists():
+        return
+
     email_template = EmailTemplate.objects.for_conference(conference).get_by_identifier(
         EmailTemplateIdentifier.proposal_co_speaker_added
     )
     email_template.send_email(
         recipient=co_speaker.user,
-        recipient_email=None if co_speaker.user else co_speaker.email,
+        recipient_email=recipient_email,
         placeholders={
             "conference_name": conference.name.localize(language_code),
             "user_name": get_name(co_speaker.user, "there"),
-            "speaker_name": get_name(proposal.speaker),
-            "proposal_title": proposal.title.localize(language_code),
-            "proposal_url": urljoin(
-                settings.FRONTEND_URL, f"/submission/{proposal.hashid}"
-            ),
+            # The email renderer does not autoescape, and the speaker writes these.
+            "speaker_name": escape(get_name(proposal.speaker)),
+            "proposal_title": escape(proposal.title.localize(language_code)),
+            "proposal_url": proposal_url,
             "has_account": co_speaker.user is not None,
             "signup_url": urljoin(settings.FRONTEND_URL, "/signup"),
         },
