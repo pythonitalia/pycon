@@ -5,7 +5,8 @@ import { useDrag } from "react-dnd";
 
 import type { MediaPartnershipStatus } from "../../types";
 import { type BoardCommunity, COMMUNITY_ITEM_TYPE } from "./drag-items";
-import { ALL, type BoardFilters, FilterSelect } from "./filters";
+import { FilterSelect } from "./filter-bar";
+import { ALL, type BoardFilters } from "./use-board-filters";
 
 type Props = {
   communities: BoardCommunity[];
