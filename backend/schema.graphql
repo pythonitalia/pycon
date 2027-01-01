@@ -1,5 +1,7 @@
 directive @oneOf on INPUT_OBJECT
 
+union AcceptCoSpeakerInvitationOutput = CoSpeakerInvitation | CoSpeakerInvitationNotFound
+
 type Accordion {
   title: String!
   body: String!
@@ -176,6 +178,17 @@ type CheckoutSection {
 
 type CheckoutSession {
   stripeSessionId: String!
+}
+
+type CoSpeakerInvitation {
+  id: ID!
+  speakerName: String!
+  accepted: Boolean!
+  title(language: String!): String!
+}
+
+type CoSpeakerInvitationNotFound {
+  message: String!
 }
 
 type CommunitiesSection {
@@ -846,6 +859,7 @@ type MultiLingualString {
 type Mutation {
   updateSubmission(input: UpdateSubmissionInput!): UpdateSubmissionOutput!
   sendSubmission(input: SendSubmissionInput!): SendSubmissionOutput!
+  acceptCoSpeakerInvitation(submissionId: ID!): AcceptCoSpeakerInvitationOutput!
   sendVote(input: SendVoteInput!): SendVoteOutput!
   createOrder(conference: String!, input: CreateOrderInput!): CreateOrderResultCreateOrderErrors!
   sendGrant(input: SendGrantInput!): SendGrantResult!
@@ -1050,6 +1064,7 @@ type Query {
   conference(code: String!): Conference!
   submission(id: ID!): Submission
   submissions(code: String!, languages: [String!] = null, voted: Boolean = null, tags: [String!] = null, types: [String!] = null, audienceLevels: [String!] = null, page: Int = 1, pageSize: Int = 50, onlyAccepted: Boolean! = false): SubmissionPaginated
+  coSpeakerInvitation(submissionId: ID!): CoSpeakerInvitation
   submissionTags: [SubmissionTag!]!
   votingTags(conference: String!): [SubmissionTag!]!
   countries: [Country!]!

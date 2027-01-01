@@ -2,6 +2,7 @@ import random
 
 import factory.fuzzy
 from django.conf import settings
+from django.utils import timezone
 from factory.django import DjangoModelFactory
 
 from conferences.tests.factories import (
@@ -157,3 +158,6 @@ class SubmissionCoSpeakerFactory(DjangoModelFactory):
     email = factory.LazyAttribute(
         lambda o: o.user.email.lower() if o.user else "pending@example.org"
     )
+
+    class Params:
+        accepted = factory.Trait(accepted_at=factory.LazyFunction(timezone.now))

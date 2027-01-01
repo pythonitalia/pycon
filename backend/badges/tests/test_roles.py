@@ -32,7 +32,12 @@ def test_get_all_speakers_user_ids():
     )
     additional_speaker = ScheduleItemAdditionalSpeakerFactory()
     schedule_item_3.additional_speakers.add(additional_speaker)
-    co_speaker = SubmissionCoSpeakerFactory(submission=schedule_item_2.submission)
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=schedule_item_2.submission, accepted=True
+    )
+    invited_co_speaker = SubmissionCoSpeakerFactory(
+        submission=schedule_item_2.submission
+    )
     SubmissionCoSpeakerFactory(
         submission=schedule_item_2.submission, user=None, email="pending@example.org"
     )
@@ -50,6 +55,7 @@ def test_get_all_speakers_user_ids():
     assert schedule_item_3.submission.speaker_id in speaker_ids
     assert additional_speaker.user_id in speaker_ids
     assert co_speaker.user_id in speaker_ids
+    assert invited_co_speaker.user_id not in speaker_ids
 
     assert schedule_item_different_conf.submission.speaker_id not in speaker_ids
 

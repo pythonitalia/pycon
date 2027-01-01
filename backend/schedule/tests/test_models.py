@@ -37,9 +37,12 @@ def test_save_with_update_fields():
 
 
 @mark.django_db
-def test_speakers_include_submission_co_speakers_with_an_account():
+def test_speakers_include_accepted_submission_co_speakers():
     schedule_item = ScheduleItemFactory(type=ScheduleItem.TYPES.talk)
-    co_speaker = SubmissionCoSpeakerFactory(submission=schedule_item.submission)
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission, accepted=True
+    )
+    SubmissionCoSpeakerFactory(submission=schedule_item.submission)
     SubmissionCoSpeakerFactory(
         submission=schedule_item.submission, user=None, email="pending@example.org"
     )

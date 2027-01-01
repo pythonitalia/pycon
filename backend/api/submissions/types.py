@@ -10,6 +10,7 @@ from api.languages.types import Language
 from api.utils import validate_url
 from api.voting.types import VoteType
 from files_upload import models as file_models
+from grants.tasks import get_name
 from i18n.strings import LazyI18nString
 from submissions import models
 from users import models as user_models
@@ -194,8 +195,7 @@ class Submission:
                 _user=co_speaker.user,
                 _conference_id=self.conference_id,
             )
-            for co_speaker in self.co_speakers.all()
-            if co_speaker.user_id
+            for co_speaker in self.accepted_co_speakers
         ]
 
     @strawberry_django.field(only=["speaker_id"], prefetch_related=["co_speakers"])
@@ -287,3 +287,48 @@ class SubmissionMaterialInput:
                 errors.add_error("url", "Invalid URL")
 
         return errors
+
+
+@strawberry.type
+class CoSpeakerInvitation:
+    id: strawberry.ID
+    speaker_name: str
+    accepted: bool
+    _title: strawberry.Private[LazyI18nString]
+
+    @strawberry.field
+    def title(self, language: str) -> str:
+        return self._title.localize(language)
+
+    @classmethod
+    def from_model(
+        cls, co_speaker: models.SubmissionCoSpeaker
+    ) -> "CoSpeakerInvitation":
+        submission = co_speaker.submission
+        return cls(
+            id=submission.hashid,
+            speaker_name=get_name(submission.speaker),
+            accepted=co_speaker.accepted_at is not None,
+            _title=submission.title,
+        )
+
+
+@strawberry.type
+class CoSpeakerInvitationNotFound:
+    message: str = "Co-speaker invitation not found"
+
+
+def get_co_speaker_invitation(
+    info: Info, submission_id: strawberry.ID
+) -> models.SubmissionCoSpeaker | None:
+    try:
+        submission = models.Submission.objects.get_by_hashid(submission_id)
+    except (models.Submission.DoesNotExist, IndexError):
+        return None
+
+    return (
+        models.SubmissionCoSpeaker.objects.invited(info.context.request.user)
+        .select_related("submission__speaker")
+        .filter(submission=submission)
+        .first()
+    )

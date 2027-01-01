@@ -52,7 +52,11 @@ class Participant:
         return (
             submission_models.Submission.objects.for_conference(self.conference_id)
             .filter(
-                Q(speaker_id=self.user_id) | Q(co_speakers__user_id=self.user_id),
+                Q(speaker_id=self.user_id)
+                | Q(
+                    co_speakers__user_id=self.user_id,
+                    co_speakers__accepted_at__isnull=False,
+                ),
                 status=submission_models.Submission.STATUS.accepted,
             )
             .distinct()

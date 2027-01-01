@@ -86,20 +86,23 @@ def test_co_speaker_email_is_unique_per_submission_ignoring_case():
 
 
 @mark.parametrize(
-    ("new_email", "expected_user"),
+    ("new_email", "expected_user", "stays_accepted"),
     [
-        ("linked@example.org", "linked"),
-        ("Other@Example.org", "other"),
-        ("nobody@example.org", None),
+        ("linked@example.org", "linked", True),
+        ("Linked@Example.org", "linked", True),
+        ("Other@Example.org", "other", False),
+        ("nobody@example.org", None, False),
     ],
 )
-def test_co_speaker_user_follows_email_changes(new_email, expected_user):
+def test_co_speaker_user_and_acceptance_follow_email_changes(
+    new_email, expected_user, stays_accepted
+):
     users = {
         "linked": UserFactory(email="linked-account@example.org"),
         "other": UserFactory(email="other@example.org"),
     }
     co_speaker = SubmissionCoSpeakerFactory(
-        user=users["linked"], email="linked@example.org"
+        user=users["linked"], email="linked@example.org", accepted=True
     )
 
     co_speaker.email = new_email
@@ -107,3 +110,4 @@ def test_co_speaker_user_follows_email_changes(new_email, expected_user):
 
     co_speaker.refresh_from_db()
     assert co_speaker.user == users.get(expected_user)
+    assert (co_speaker.accepted_at is not None) is stays_accepted

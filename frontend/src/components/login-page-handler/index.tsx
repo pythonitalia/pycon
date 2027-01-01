@@ -18,6 +18,7 @@ import { useFormState } from "react-use-form-state";
 import { useRouter } from "next/router";
 
 import { MetaTags } from "~/components/meta-tags";
+import { getRedirectParams, getRedirectPath } from "~/helpers/redirect-path";
 import { useTranslatedMessage } from "~/helpers/use-translated-message";
 import { useCurrentLanguage } from "~/locale/context";
 import { type LoginMutation, useLoginMutation } from "~/types";
@@ -31,16 +32,13 @@ type LoginFormFields = {
   password: string;
 };
 
-const cleanRedirectUrl = (url: string) =>
-  url.startsWith("/") ? url : "/profile";
-
 export const LoginPageHandler = () => {
   const router = useRouter();
   const language = useCurrentLanguage();
   const [loggedIn, setLoggedIn] = useLoginState();
   const formRef = useRef<HTMLFormElement>(undefined);
 
-  const nextUrl = cleanRedirectUrl((router.query.next as string) || "/profile");
+  const nextUrl = getRedirectPath(router.query.next);
 
   const onLoginCompleted = (data: LoginMutation) => {
     if (data && data.login.__typename === "LoginSuccess") {
@@ -107,6 +105,7 @@ export const LoginPageHandler = () => {
                       <Link
                         href={createHref({
                           path: "/signup",
+                          params: getRedirectParams(router.query.next),
                           locale: language,
                         })}
                       >

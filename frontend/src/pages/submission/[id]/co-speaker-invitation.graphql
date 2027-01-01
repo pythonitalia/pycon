@@ -1,0 +1,25 @@
+query CoSpeakerInvitation($submissionId: ID!, $language: String!) {
+  coSpeakerInvitation(submissionId: $submissionId) {
+    id
+    title(language: $language)
+    speakerName
+    accepted
+  }
+}
+
+mutation AcceptCoSpeakerInvitation($submissionId: ID!, $language: String!) {
+  acceptCoSpeakerInvitation(submissionId: $submissionId) {
+    __typename
+
+    ... on CoSpeakerInvitation {
+      id
+      title(language: $language)
+      speakerName
+      accepted
+    }
+
+    ... on CoSpeakerInvitationNotFound {
+      message
+    }
+  }
+}

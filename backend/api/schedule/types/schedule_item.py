@@ -202,7 +202,7 @@ class ScheduleItem:
         if self.submission_id:
             schedule_item_speakers.append(self.submission.speaker)
             schedule_item_speakers.extend(
-                co_speaker.user for co_speaker in self.submission.co_speakers.all()
+                co_speaker.user for co_speaker in self.submission.accepted_co_speakers
             )
 
         if self.keynote_id:

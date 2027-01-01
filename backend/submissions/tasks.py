@@ -1,4 +1,4 @@
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
 
 from django.conf import settings
 from django.utils.html import escape
@@ -148,6 +148,7 @@ def send_co_speaker_added_email(*, co_speaker_id):
 
     recipient_email = co_speaker.user.email if co_speaker.user else co_speaker.email
     proposal_url = urljoin(settings.FRONTEND_URL, f"/submission/{proposal.hashid}")
+    accept_path = f"/submission/{proposal.hashid}/co-speaker-invitation"
 
     # Removing and re-adding a co-speaker must not email them again.
     if SentEmail.objects.filter(
@@ -170,7 +171,10 @@ def send_co_speaker_added_email(*, co_speaker_id):
             "speaker_name": escape(get_name(proposal.speaker)),
             "proposal_title": escape(proposal.title.localize(language_code)),
             "proposal_url": proposal_url,
+            "accept_url": urljoin(settings.FRONTEND_URL, accept_path),
             "has_account": co_speaker.user is not None,
-            "signup_url": urljoin(settings.FRONTEND_URL, "/signup"),
+            "signup_url": urljoin(
+                settings.FRONTEND_URL, f"/signup?{urlencode({'next': accept_path})}"
+            ),
         },
     )

@@ -113,18 +113,23 @@ def test_voting_open_and_user_can_vote(graphql_client, user, other_user, mocker)
     can_vote_mock.assert_called()
 
 
-@pytest.mark.parametrize("is_co_speaker", [False, True])
+@pytest.mark.parametrize(
+    ("co_speaker", "sees_submission"),
+    [(None, False), ("invited", False), ("accepted", True)],
+)
 def test_voting_closed_and_user_is_authenticated(
-    graphql_client, other_user, user, is_co_speaker
+    graphql_client, other_user, user, co_speaker, sees_submission
 ):
     submission = _submission(user, conference__active_voting=False)
-    if is_co_speaker:
-        SubmissionCoSpeakerFactory(submission=submission, user=other_user)
+    if co_speaker:
+        SubmissionCoSpeakerFactory(
+            submission=submission, user=other_user, accepted=co_speaker == "accepted"
+        )
     graphql_client.force_login(other_user)
 
     data = _query(graphql_client, submission)
 
-    if is_co_speaker:
+    if sees_submission:
         assert data["submission"]["title"] == submission.title.localize("en")
         assert data["submission"]["notes"] is None
     else:
@@ -164,7 +169,8 @@ def test_co_speakers_visibility(
             conference=submission.conference,
             type=ScheduleItem.TYPES.talk,
         )
-    co_speaker = SubmissionCoSpeakerFactory(submission=submission)
+    co_speaker = SubmissionCoSpeakerFactory(submission=submission, accepted=True)
+    invited_co_speaker = SubmissionCoSpeakerFactory(submission=submission)
     SubmissionCoSpeakerFactory(
         submission=submission, user=None, email="pending@example.org"
     )
@@ -189,7 +195,7 @@ def test_co_speakers_visibility(
     assert response["data"]["submission"] == {
         "coSpeakers": [{"id": str(co_speaker.user_id)}] if sees_co_speakers else None,
         "coSpeakerEmails": (
-            [co_speaker.email, "pending@example.org"]
+            [co_speaker.email, invited_co_speaker.email, "pending@example.org"]
             if sees_co_speaker_emails
             else None
         ),

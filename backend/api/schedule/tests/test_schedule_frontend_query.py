@@ -166,7 +166,9 @@ def test_frontend_schedule_query_is_constant(
             )
             speaker = submission.speaker
             if item_source == "co_speaker":
-                speaker = SubmissionCoSpeakerFactory(submission=submission).user
+                speaker = SubmissionCoSpeakerFactory(
+                    submission=submission, accepted=True
+                ).user
             ScheduleItemFactory(
                 conference=conference,
                 slot=slot,
@@ -231,7 +233,8 @@ def test_frontend_schedule_query_lists_each_linked_speaker_once(graphql_client):
     room = RoomFactory()
     DayRoomThroughModel.objects.create(day=day, room=room)
     submission = SubmissionFactory(conference=conference, status="accepted")
-    co_speaker = SubmissionCoSpeakerFactory(submission=submission).user
+    co_speaker = SubmissionCoSpeakerFactory(submission=submission, accepted=True).user
+    SubmissionCoSpeakerFactory(submission=submission)
     SubmissionCoSpeakerFactory(submission=submission, user=None)
     schedule_item = ScheduleItemFactory(
         conference=conference,

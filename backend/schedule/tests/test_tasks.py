@@ -1215,7 +1215,9 @@ def test_create_and_send_voucher_to_speaker_upgrades_existing_co_speaker_voucher
     user = (
         schedule_item.submission.speaker
         if role == "speaker"
-        else SubmissionCoSpeakerFactory(submission=schedule_item.submission).user
+        else SubmissionCoSpeakerFactory(
+            submission=schedule_item.submission, accepted=True
+        ).user
     )
     voucher = ConferenceVoucherFactory(
         conference=schedule_item.conference,

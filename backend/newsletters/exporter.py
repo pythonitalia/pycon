@@ -58,7 +58,10 @@ def convert_user_to_endpoint(user: User) -> Endpoint:
     schedule_items = (
         ScheduleItem.objects.filter(
             Q(submission__speaker_id=user.id)
-            | Q(submission__co_speakers__user_id=user.id)
+            | Q(
+                submission__co_speakers__user_id=user.id,
+                submission__co_speakers__accepted_at__isnull=False,
+            )
             | Q(additional_speakers__user_id=user.id)
         )
         .values("conference__code", "title")

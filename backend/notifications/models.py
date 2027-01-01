@@ -131,6 +131,7 @@ class EmailTemplate(TimeStampedModel):
             "speaker_name",
             "proposal_title",
             "proposal_url",
+            "accept_url",
             "has_account",
             "signup_url",
         ],

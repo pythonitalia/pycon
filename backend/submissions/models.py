@@ -207,12 +207,16 @@ class Submission(TimeStampedModel):
         return self.pending_status or self.status
 
     @property
-    def co_speaker_user_ids(self) -> list[int]:
+    def accepted_co_speakers(self) -> list["SubmissionCoSpeaker"]:
         return [
-            co_speaker.user_id
+            co_speaker
             for co_speaker in self.co_speakers.all()
-            if co_speaker.user_id
+            if co_speaker.accepted_at and co_speaker.user_id
         ]
+
+    @property
+    def co_speaker_user_ids(self) -> list[int]:
+        return [co_speaker.user_id for co_speaker in self.accepted_co_speakers]
 
     def __str__(self):
         return (
@@ -259,13 +263,18 @@ class SubmissionCoSpeaker(TimeStampedModel):
         verbose_name=_("user"),
         related_name="+",
     )
+    accepted_at = models.DateTimeField(_("accepted at"), null=True, blank=True)
 
     objects = SubmissionCoSpeakerQuerySet().as_manager()
 
     def save(self, *args, **kwargs):
         self.email = self.email.strip()
+        email_changed = self._email_changed()
 
-        if not self.user_id or self._email_changed():
+        if email_changed:
+            self.accepted_at = None
+
+        if not self.user_id or email_changed:
             self.user = User.objects.filter(email=self.email).first()
 
         super().save(*args, **kwargs)
@@ -279,7 +288,7 @@ class SubmissionCoSpeaker(TimeStampedModel):
             .values_list("email", flat=True)
             .first()
         )
-        return stored_email != self.email
+        return (stored_email or "").lower() != self.email.lower()
 
     def __str__(self):
         return f"{self.email} for {self.submission.title}"

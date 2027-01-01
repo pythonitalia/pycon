@@ -133,9 +133,9 @@ def test_mark_speakers_to_receive_vouchers_includes_co_speakers(rf, mocker):
     assert conference_voucher_2.voucher_type == ConferenceVoucher.VoucherType.CO_SPEAKER
 
 
-@pytest.mark.parametrize("co_speaker_has_account", [True, False])
+@pytest.mark.parametrize("co_speaker_state", ["accepted", "invited", "no_account"])
 def test_mark_speakers_to_receive_vouchers_prefers_submission_co_speakers(
-    rf, mocker, co_speaker_has_account
+    rf, mocker, co_speaker_state
 ):
     mocker.patch(
         "conferences.models.conference_voucher.get_random_string",
@@ -152,8 +152,9 @@ def test_mark_speakers_to_receive_vouchers_prefers_submission_co_speakers(
     )
     co_speaker = SubmissionCoSpeakerFactory(
         submission=schedule_item.submission,
-        user=UserFactory() if co_speaker_has_account else None,
+        user=None if co_speaker_state == "no_account" else UserFactory(),
         email="co-speaker@example.org",
+        accepted=co_speaker_state == "accepted",
     )
     additional_speaker_id = schedule_item.additional_speakers.get().user_id
 
@@ -164,7 +165,7 @@ def test_mark_speakers_to_receive_vouchers_prefers_submission_co_speakers(
     )
 
     expected_co_speaker_id = (
-        co_speaker.user_id if co_speaker_has_account else additional_speaker_id
+        co_speaker.user_id if co_speaker_state == "accepted" else additional_speaker_id
     )
     assert dict(ConferenceVoucher.objects.values_list("user_id", "voucher_type")) == {
         schedule_item.submission.speaker_id: ConferenceVoucher.VoucherType.SPEAKER,
@@ -189,13 +190,17 @@ def test_speaker_voucher_wins_over_co_speaker_voucher(rf, mocker):
         conference=conference,
         submission=SubmissionFactory(conference=conference, speaker=speaker),
     )
-    SubmissionCoSpeakerFactory(submission=schedule_item.submission, user=co_speaker)
+    SubmissionCoSpeakerFactory(
+        submission=schedule_item.submission, user=co_speaker, accepted=True
+    )
     later_schedule_item = ScheduleItemFactory(
         type=ScheduleItem.TYPES.talk,
         conference=conference,
         submission=SubmissionFactory(conference=conference, speaker=later_speaker),
     )
-    SubmissionCoSpeakerFactory(submission=later_schedule_item.submission, user=speaker)
+    SubmissionCoSpeakerFactory(
+        submission=later_schedule_item.submission, user=speaker, accepted=True
+    )
     ScheduleItemAdditionalSpeakerFactory(
         scheduleitem=ScheduleItemFactory(
             type=ScheduleItem.TYPES.talk, conference=conference, submission=None
@@ -731,8 +736,9 @@ def test_email_speakers_with_co_speakers(rf, admin_user, mocker):
         user=additional_speaker, scheduleitem=schedule_item
     )
     submission_co_speaker = SubmissionCoSpeakerFactory(
-        submission=schedule_item.submission
+        submission=schedule_item.submission, accepted=True
     ).user
+    SubmissionCoSpeakerFactory(submission=schedule_item.submission)
     SubmissionCoSpeakerFactory(
         submission=schedule_item.submission, user=None, email="pending@example.org"
     )

@@ -238,6 +238,7 @@ class SubmissionCoSpeakerInline(admin.TabularInline):
     model = SubmissionCoSpeaker
     formset = SubmissionCoSpeakerFormSet
     extra = 0
+    fields = ("email", "user", "accepted_at")
     readonly_fields = ("user",)
 
 

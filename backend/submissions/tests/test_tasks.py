@@ -183,8 +183,14 @@ def test_send_co_speaker_added_email(sent_emails, settings, has_account):
         "speaker_name": "Marco &amp; &lt;b&gt;co&lt;/b&gt;",
         "proposal_title": "&lt;a href=&#x27;https://x&#x27;&gt;Title&lt;/a&gt;",
         "proposal_url": f"https://pycon.it/submission/{submission.hashid}",
+        "accept_url": (
+            f"https://pycon.it/submission/{submission.hashid}/co-speaker-invitation"
+        ),
         "has_account": has_account,
-        "signup_url": "https://pycon.it/signup",
+        "signup_url": (
+            "https://pycon.it/signup?next=%2Fsubmission%2F"
+            f"{submission.hashid}%2Fco-speaker-invitation"
+        ),
     }
 
 

@@ -52,7 +52,9 @@ def speakers_user_ids(conference: Conference) -> Set[int]:
     )
     submission_co_speakers = list(
         ScheduleItem.objects.filter(
-            conference=conference, submission__co_speakers__user_id__isnull=False
+            conference=conference,
+            submission__co_speakers__user_id__isnull=False,
+            submission__co_speakers__accepted_at__isnull=False,
         )
         .values_list("submission__co_speakers__user_id", flat=True)
         .distinct()

@@ -7,6 +7,7 @@ from strawberry.scalars import JSON
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 import math
 import re
 from collections.abc import Iterable
@@ -26,7 +27,13 @@ from submissions import models as submission_models
 from submissions.tasks import notify_new_cfp_submission, send_co_speaker_added_email
 from users import models as user_models
 
-from .types import Submission, SubmissionMaterialInput
+from .types import (
+    CoSpeakerInvitation,
+    CoSpeakerInvitationNotFound,
+    Submission,
+    SubmissionMaterialInput,
+    get_co_speaker_invitation,
+)
 
 FACEBOOK_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?facebook\.com\/")
 LINKEDIN_LINK_MATCH = re.compile(r"^http(s)?:\/\/(www\.)?linkedin\.com\/")
@@ -372,6 +379,11 @@ UpdateSubmissionOutput = Annotated[
     strawberry.union(name="UpdateSubmissionOutput"),
 ]
 
+AcceptCoSpeakerInvitationOutput = Annotated[
+    Union[CoSpeakerInvitation, CoSpeakerInvitationNotFound],
+    strawberry.union(name="AcceptCoSpeakerInvitationOutput"),
+]
+
 
 def _set_co_speakers(
     submission: submission_models.Submission, emails: list[str]
@@ -619,3 +631,24 @@ class SubmissionsMutations:
         # hack because we return django models
         instance.__strawberry_definition__ = Submission.__strawberry_definition__
         return instance
+
+    @strawberry.mutation(permission_classes=[IsAuthenticated])
+    @transaction.atomic
+    def accept_co_speaker_invitation(
+        self, info: Info, submission_id: strawberry.ID
+    ) -> AcceptCoSpeakerInvitationOutput:
+        co_speaker = get_co_speaker_invitation(info, submission_id)
+
+        if not co_speaker:
+            return CoSpeakerInvitationNotFound()
+
+        if not co_speaker.accepted_at:
+            co_speaker.accepted_at = timezone.now()
+            co_speaker.save()
+
+            submission = co_speaker.submission
+            transaction.on_commit(
+                lambda: trigger_frontend_revalidate(submission.conference, submission)
+            )
+
+        return CoSpeakerInvitation.from_model(co_speaker)

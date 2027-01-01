@@ -344,7 +344,7 @@ class ScheduleItem(TimeStampedModel):
 
         if self.submission_id:
             speakers.append(self.submission.speaker)
-            co_speakers = list(self.submission.co_speakers.all())
+            co_speakers = self.submission.accepted_co_speakers
             prefetch_related_objects(co_speakers, "user")
             speakers.extend(co_speaker.user for co_speaker in co_speakers)
 
