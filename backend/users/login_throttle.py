@@ -2,8 +2,6 @@ from hashlib import sha256
 
 from django.core.cache import cache
 
-from users.models import User
-
 MAX_ATTEMPTS = 10
 WINDOW_SECONDS = 15 * 60
 
@@ -14,15 +12,14 @@ def register_login_attempt(email: str) -> bool:
     Keyed by account because every website login reaches us from the same few proxy IPs.
     """
     key = _get_cache_key(email)
-    cache.add(key, 0, WINDOW_SECONDS)
+    if cache.add(key, 1, WINDOW_SECONDS):
+        return True
 
     try:
-        attempts = cache.incr(key)
+        return cache.incr(key) <= MAX_ATTEMPTS
     except ValueError:
         # The key can expire between add and incr.
         return True
-
-    return attempts <= MAX_ATTEMPTS
 
 
 def reset_login_attempts(email: str) -> None:
@@ -31,5 +28,4 @@ def reset_login_attempts(email: str) -> None:
 
 
 def _get_cache_key(email: str) -> str:
-    normalized_email = User.objects.normalize_email(email)
-    return f"login-attempts:{sha256(normalized_email.encode()).hexdigest()}"
+    return f"login-attempts:{sha256(email.encode()).hexdigest()}"

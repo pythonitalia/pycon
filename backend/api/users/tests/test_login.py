@@ -1,7 +1,6 @@
 import pytest
 import time_machine
 from django.core.cache import cache
-from django.test import override_settings
 
 from api.users.mutations.request_reset_password import _create_reset_password_token
 from users.login_throttle import MAX_ATTEMPTS, WINDOW_SECONDS
@@ -12,18 +11,14 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def working_cache():
-    with override_settings(
-        CACHES={
-            "default": {
-                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-                "LOCATION": "login-throttle",
-            }
+def working_cache(settings):
+    settings.CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "login-throttle",
         }
-    ):
-        cache.clear()
-        yield
-        cache.clear()
+    }
+    cache.clear()
 
 
 def _login(graphql_client, email, password):
@@ -100,100 +95,47 @@ def test_login_is_case_insensitive(full_response_graphql_client, attempt_email):
 def test_logins_fails_with_wrong_password(graphql_client):
     user = UserFactory(email="test@example.org", password="test")
 
-    response = graphql_client.query(
-        """mutation($input: LoginInput!) {
-            login(input: $input) {
-                __typename
-            }
-        }""",
-        variables={"input": {"email": user.email, "password": "incorrect"}},
-    )
+    result = _login(graphql_client, user.email, "incorrect")
 
-    assert response["data"]["login"]["__typename"] == "WrongEmailOrPassword"
+    assert result["__typename"] == "WrongEmailOrPassword"
 
 
 def test_logins_fails_with_all_wrong(graphql_client):
     UserFactory(email="test@example.org", password="test")
 
-    response = graphql_client.query(
-        """mutation($input: LoginInput!) {
-            login(input: $input) {
-                __typename
-            }
-        }""",
-        variables={"input": {"email": "random@exampl.org", "password": "incorrect"}},
-    )
+    result = _login(graphql_client, "random@exampl.org", "incorrect")
 
-    assert response["data"]["login"]["__typename"] == "WrongEmailOrPassword"
+    assert result["__typename"] == "WrongEmailOrPassword"
 
 
 def test_logins_fails_with_empty_email(graphql_client):
     UserFactory(email="test@example.org", password="test")
 
-    response = graphql_client.query(
-        """mutation($input: LoginInput!) {
-            login(input: $input) {
-                __typename
-                ... on LoginErrors {
-                    errors {
-                        email
-                        password
-                    }
-                }
-            }
-        }""",
-        variables={"input": {"email": "", "password": "incorrect"}},
-    )
+    result = _login(graphql_client, "", "incorrect")
 
-    assert response["data"]["login"]["__typename"] == "LoginErrors"
-    assert response["data"]["login"]["errors"]["email"] == ["Email is required"]
-    assert response["data"]["login"]["errors"]["password"] == []
+    assert result["__typename"] == "LoginErrors"
+    assert result["errors"]["email"] == ["Email is required"]
+    assert result["errors"]["password"] == []
 
 
 def test_logins_fails_with_invalid_email(graphql_client):
     UserFactory(email="test@example.org", password="test")
 
-    response = graphql_client.query(
-        """mutation($input: LoginInput!) {
-            login(input: $input) {
-                __typename
-                ... on LoginErrors {
-                    errors {
-                        email
-                        password
-                    }
-                }
-            }
-        }""",
-        variables={"input": {"email": "not.an.email", "password": "incorrect"}},
-    )
+    result = _login(graphql_client, "not.an.email", "incorrect")
 
-    assert response["data"]["login"]["__typename"] == "LoginErrors"
-    assert response["data"]["login"]["errors"]["email"] == ["Email is not valid"]
-    assert response["data"]["login"]["errors"]["password"] == []
+    assert result["__typename"] == "LoginErrors"
+    assert result["errors"]["email"] == ["Email is not valid"]
+    assert result["errors"]["password"] == []
 
 
 def test_logins_fails_with_empty_password(graphql_client):
     UserFactory(email="test@example.org", password="test")
 
-    response = graphql_client.query(
-        """mutation($input: LoginInput!) {
-            login(input: $input) {
-                __typename
-                ... on LoginErrors {
-                    errors {
-                        email
-                        password
-                    }
-                }
-            }
-        }""",
-        variables={"input": {"email": "test@test.it", "password": ""}},
-    )
+    result = _login(graphql_client, "test@test.it", "")
 
-    assert response["data"]["login"]["__typename"] == "LoginErrors"
-    assert response["data"]["login"]["errors"]["email"] == []
-    assert response["data"]["login"]["errors"]["password"] == ["Password is required"]
+    assert result["__typename"] == "LoginErrors"
+    assert result["errors"]["email"] == []
+    assert result["errors"]["password"] == ["Password is required"]
 
 
 @pytest.mark.parametrize("attempt_email", ("test@example.org", "unknown@example.org"))
