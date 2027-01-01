@@ -545,7 +545,9 @@ def test_submit_talk_with_not_valid_duration(graphql_client, user):
         audience_levels=("Beginner",),
     )
 
-    resp, _ = _submit_talk(graphql_client, conference, duration=8)
+    missing_duration_id = conference.durations.get().id + 1
+
+    resp, _ = _submit_talk(graphql_client, conference, duration=missing_duration_id)
 
     assert resp["data"]["sendSubmission"]["__typename"] == "SendSubmissionErrors"
     assert resp["data"]["sendSubmission"]["errors"]["validationDuration"] == [
