@@ -2,7 +2,7 @@ from schedule.tests.factories import ScheduleItemFactory
 from users.tests.factories import UserFactory
 from conferences.tests.factories import ConferenceFactory
 from voting.tests.factories.ranking import RankRequestFactory
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 import pytest
 
 from schedule.models import ScheduleItem
@@ -113,13 +113,96 @@ def test_voting_open_and_user_can_vote(graphql_client, user, other_user, mocker)
     can_vote_mock.assert_called()
 
 
-def test_voting_closed_and_user_is_authenticated(graphql_client, other_user, user):
+@pytest.mark.parametrize(
+    ("co_speaker", "sees_submission"),
+    [(None, False), ("invited", False), ("accepted", True)],
+)
+def test_voting_closed_and_user_is_authenticated(
+    graphql_client, other_user, user, co_speaker, sees_submission
+):
     submission = _submission(user, conference__active_voting=False)
+    if co_speaker:
+        SubmissionCoSpeakerFactory(
+            submission=submission, user=other_user, accepted=co_speaker == "accepted"
+        )
     graphql_client.force_login(other_user)
 
     data = _query(graphql_client, submission)
 
-    assert data["submission"] is None
+    if sees_submission:
+        assert data["submission"]["title"] == submission.title.localize("en")
+        assert data["submission"]["notes"] is None
+    else:
+        assert data["submission"] is None
+
+
+@pytest.mark.parametrize(
+    ("stage", "viewer", "sees_co_speakers", "sees_co_speaker_emails"),
+    [
+        ("proposed", "speaker", True, True),
+        ("proposed", "co_speaker", True, False),
+        ("proposed", "staff", True, True),
+        ("proposed", "voter", False, False),
+        ("accepted", "speaker", True, True),
+        ("accepted", "voter", True, False),
+        ("scheduled", "voter", True, False),
+        ("ranked", "voter", True, False),
+    ],
+)
+def test_co_speakers_visibility(
+    graphql_client,
+    user,
+    mocker,
+    stage,
+    viewer,
+    sees_co_speakers,
+    sees_co_speaker_emails,
+):
+    mocker.patch(
+        "api.submissions.permissions.check_if_user_can_vote", return_value=True
+    )
+    submission = _submission(
+        user, status="accepted" if stage == "accepted" else "proposed"
+    )
+    if stage == "scheduled":
+        ScheduleItemFactory(
+            submission=submission,
+            conference=submission.conference,
+            type=ScheduleItem.TYPES.talk,
+        )
+    elif stage == "ranked":
+        RankRequestFactory(conference=submission.conference, is_public=True)
+    co_speaker = SubmissionCoSpeakerFactory(submission=submission, accepted=True)
+    invited_co_speaker = SubmissionCoSpeakerFactory(submission=submission)
+    SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="pending@example.org"
+    )
+    viewers = {
+        "speaker": user,
+        "co_speaker": co_speaker.user,
+        "staff": UserFactory(is_staff=True),
+        "voter": UserFactory(),
+    }
+    graphql_client.force_login(viewers[viewer])
+
+    response = graphql_client.query(
+        """query SubmissionQuery($id: ID!) {
+            submission(id: $id) {
+                coSpeakers { id }
+                coSpeakerEmails
+            }
+        }""",
+        variables={"id": submission.hashid},
+    )
+
+    assert response["data"]["submission"] == {
+        "coSpeakers": [{"id": str(co_speaker.user_id)}] if sees_co_speakers else None,
+        "coSpeakerEmails": (
+            [co_speaker.email, invited_co_speaker.email, "pending@example.org"]
+            if sees_co_speaker_emails
+            else None
+        ),
+    }
 
 
 def test_voting_closed_and_user_is_not_authenticated(graphql_client, user):

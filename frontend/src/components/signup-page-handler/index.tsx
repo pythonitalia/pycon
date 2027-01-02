@@ -21,6 +21,7 @@ import { useRouter } from "next/router";
 import { MetaTags } from "~/components/meta-tags";
 import { useLoginState } from "~/components/profile/hooks";
 import { PASSWORD_MIN_LENGTH } from "~/helpers/constants";
+import { getRedirectParams, getRedirectPath } from "~/helpers/redirect-path";
 import { useTranslatedMessage } from "~/helpers/use-translated-message";
 import { useCurrentLanguage } from "~/locale/context";
 import { useSignupMutation } from "~/types";
@@ -55,10 +56,11 @@ export const SignupPageHandler = () => {
   const formRef = useRef<HTMLFormElement>(undefined);
   const [loggedIn, setLoggedIn] = useLoginState();
   const router = useRouter();
+  const nextUrl = getRedirectPath(router.query.next);
 
   useLayoutEffect(() => {
-    if (loggedIn) {
-      router.push("/profile");
+    if (router.isReady && loggedIn) {
+      router.push(nextUrl);
     }
   });
 
@@ -70,7 +72,7 @@ export const SignupPageHandler = () => {
 
       setLoggedIn(true);
 
-      router.push("/profile");
+      router.push(nextUrl);
     },
   });
 
@@ -145,6 +147,7 @@ export const SignupPageHandler = () => {
                       <Link
                         href={createHref({
                           path: "/login",
+                          params: getRedirectParams(router.query.next),
                           locale: language,
                         })}
                       >

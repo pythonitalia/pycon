@@ -1,7 +1,10 @@
 from django.db import transaction
 from django.db.models import Q
 from conferences.tasks import send_conference_voucher_email
-from conferences.vouchers import create_conference_voucher
+from conferences.vouchers import (
+    change_conference_voucher_type,
+    create_conference_voucher,
+)
 from conferences.models.conference_voucher import ConferenceVoucher
 from pycon.celery_utils import OnlyOneAtTimeTask
 from google_api.exceptions import NoGoogleCloudQuotaLeftError
@@ -432,6 +435,19 @@ def _send_conference_voucher(user, conference, voucher_type):
     )
 
     if conference_voucher:
+        if (
+            conference_voucher.voucher_type == ConferenceVoucher.VoucherType.CO_SPEAKER
+            and voucher_type == ConferenceVoucher.VoucherType.SPEAKER
+        ):
+            change_conference_voucher_type(conference_voucher, voucher_type)
+
+            # Vouchers not on Pretix yet are emailed by staff after they push them.
+            if conference_voucher.pretix_voucher_id:
+                send_conference_voucher_email.delay(
+                    conference_voucher_id=conference_voucher.id
+                )
+            return
+
         logger.info(
             "User %s already has a voucher for conference %s, not creating a new one",
             user.id,

@@ -76,6 +76,7 @@ export const EditSubmissionPage = () => {
               fileId: material.fileId,
             })),
           doNotRecord: input.doNotRecord,
+          coSpeakerEmails: input.coSpeakerEmails,
         },
         language,
       },

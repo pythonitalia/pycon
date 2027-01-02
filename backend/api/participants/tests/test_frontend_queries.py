@@ -2,7 +2,7 @@ from pytest import mark
 
 from participants.tests.factories import ParticipantFactory
 from submissions.models import Submission
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 
 PARTICIPANT_PUBLIC_PROFILE_QUERY = """
     query ParticipantPublicProfile(
@@ -167,6 +167,25 @@ def test_frontend_public_participant_query(
         speaker=participant.user,
         status=Submission.STATUS.accepted,
     )
+    SubmissionCoSpeakerFactory.create_batch(2, submission=proposals[0])
+    co_spoken_proposal = SubmissionCoSpeakerFactory(
+        submission__conference=participant.conference,
+        submission__status=Submission.STATUS.accepted,
+        user=participant.user,
+        accepted=True,
+    ).submission
+    invited_proposal = SubmissionFactory(
+        conference=participant.conference, status=Submission.STATUS.accepted
+    )
+    SubmissionCoSpeakerFactory(submission=invited_proposal, user=participant.user)
+    SubmissionCoSpeakerFactory(submission=invited_proposal, accepted=True)
+    SubmissionCoSpeakerFactory(
+        submission__conference=participant.conference,
+        submission__status=Submission.STATUS.accepted,
+        user=participant.user,
+        accepted=True,
+        removed=True,
+    )
 
     with django_assert_num_queries(3):
         response = graphql_client.query(
@@ -181,9 +200,9 @@ def test_frontend_public_participant_query(
     assert "errors" not in response
     participant_data = response["data"]["participant"]
     assert participant_data["id"] == participant.hashid
-    assert {proposal["id"] for proposal in participant_data["proposals"]} == {
-        proposal.hashid for proposal in proposals
-    }
+    assert sorted(
+        proposal["id"] for proposal in participant_data["proposals"]
+    ) == sorted(proposal.hashid for proposal in [*proposals, co_spoken_proposal])
 
 
 @mark.django_db

@@ -29,7 +29,7 @@ from schedule.tests.factories import (
     ScheduleItemSentForVideoUploadFactory,
 )
 from schedule.video_upload import get_thumbnail_file_name, get_video_file_name
-from submissions.tests.factories import SubmissionFactory
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
 import time_machine
 from users.tests.factories import UserFactory
 from schedule.models import ScheduleItem, ScheduleItemSentForVideoUpload
@@ -1157,6 +1157,99 @@ def test_create_and_send_voucher_to_speaker_does_nothing_if_voucher_exists(mocke
 
     mock_create.assert_not_called()
     mock_send_email.delay.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "existing_voucher_type,role,pretix_voucher_id,expected_voucher_type,expect_email",
+    [
+        (
+            ConferenceVoucher.VoucherType.CO_SPEAKER,
+            "speaker",
+            456,
+            ConferenceVoucher.VoucherType.SPEAKER,
+            True,
+        ),
+        (
+            ConferenceVoucher.VoucherType.CO_SPEAKER,
+            "speaker",
+            None,
+            ConferenceVoucher.VoucherType.SPEAKER,
+            False,
+        ),
+        (
+            ConferenceVoucher.VoucherType.CO_SPEAKER,
+            "co_speaker",
+            456,
+            ConferenceVoucher.VoucherType.CO_SPEAKER,
+            False,
+        ),
+        (
+            ConferenceVoucher.VoucherType.SPEAKER,
+            "co_speaker",
+            456,
+            ConferenceVoucher.VoucherType.SPEAKER,
+            False,
+        ),
+        (
+            ConferenceVoucher.VoucherType.GRANT,
+            "speaker",
+            456,
+            ConferenceVoucher.VoucherType.GRANT,
+            False,
+        ),
+    ],
+)
+def test_create_and_send_voucher_to_speaker_upgrades_existing_co_speaker_voucher(
+    mocker,
+    existing_voucher_type,
+    role,
+    pretix_voucher_id,
+    expected_voucher_type,
+    expect_email,
+):
+    mocker.patch("conferences.vouchers.create_voucher", return_value={"id": 123})
+    mock_update = mocker.patch("conferences.vouchers.update_voucher")
+    mock_send_email = mocker.patch("schedule.tasks.send_conference_voucher_email")
+
+    schedule_item = ScheduleItemFactory(type=ScheduleItem.TYPES.talk)
+    user = (
+        schedule_item.submission.speaker
+        if role == "speaker"
+        else SubmissionCoSpeakerFactory(
+            submission=schedule_item.submission, accepted=True
+        ).user
+    )
+    voucher = ConferenceVoucherFactory(
+        conference=schedule_item.conference,
+        user=user,
+        voucher_type=existing_voucher_type,
+        pretix_voucher_id=pretix_voucher_id,
+        voucher_email_sent_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+
+    create_and_send_voucher_to_speaker(schedule_item.id)
+
+    voucher.refresh_from_db()
+    upgraded = expected_voucher_type != existing_voucher_type
+    assert voucher.voucher_type == expected_voucher_type
+    assert (voucher.voucher_email_sent_at is None) is upgraded
+    assert mock_update.call_args_list == (
+        [
+            mock.call(
+                conference=schedule_item.conference,
+                voucher_id=pretix_voucher_id,
+                tag=ConferenceVoucher.VoucherType.SPEAKER,
+                price_mode="set",
+                value="0.00",
+            )
+        ]
+        if upgraded and pretix_voucher_id
+        else []
+    )
+    assert (
+        mock.call(conference_voucher_id=voucher.id)
+        in mock_send_email.delay.call_args_list
+    ) is expect_email
 
 
 def test_create_and_send_voucher_to_speaker_does_nothing_if_schedule_item_does_not_hav_speakers(

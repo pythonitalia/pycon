@@ -139,6 +139,23 @@ def create_voucher(
     return response.json()
 
 
+def update_voucher(
+    conference: Conference,
+    voucher_id: int,
+    tag: str,
+    price_mode: str,
+    value: str,
+):
+    response = pretix(
+        conference,
+        f"vouchers/{voucher_id}",
+        method="patch",
+        json={"tag": tag, "price_mode": price_mode, "value": value},
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def get_order(conference: Conference, code: str):
     response = pretix(conference, f"orders/{code}")
 

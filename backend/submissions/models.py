@@ -1,6 +1,7 @@
 from django.core import exceptions
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from model_utils import Choices
@@ -8,8 +9,13 @@ from model_utils.models import TimeStampedModel
 
 from api.helpers.ids import encode_hashid
 from i18n.fields import I18nCharField, I18nTextField
+from users.models import CASE_INSENSITIVE_COLLATION, User
 
-from .querysets import SubmissionQuerySet
+from .querysets import (
+    ActiveSubmissionCoSpeakerManager,
+    SubmissionCoSpeakerQuerySet,
+    SubmissionQuerySet,
+)
 
 
 class SubmissionTag(models.Model):
@@ -205,6 +211,20 @@ class Submission(TimeStampedModel):
     def current_or_pending_status(self):
         return self.pending_status or self.status
 
+    @property
+    def accepted_co_speakers(self) -> list["SubmissionCoSpeaker"]:
+        return [
+            co_speaker
+            for co_speaker in self.co_speakers.all()
+            if co_speaker.accepted_at
+            and co_speaker.user_id
+            and not co_speaker.removed_at
+        ]
+
+    @property
+    def co_speaker_user_ids(self) -> list[int]:
+        return [co_speaker.user_id for co_speaker in self.accepted_co_speakers]
+
     def __str__(self):
         return (
             f"{self.title} at Conference {self.conference.name} "
@@ -232,6 +252,81 @@ class ProposalMaterial(TimeStampedModel):
 
     def __str__(self):
         return f"{self.name} for {self.proposal.title}"
+
+
+class SubmissionCoSpeaker(TimeStampedModel):
+    submission = models.ForeignKey(
+        "submissions.Submission",
+        on_delete=models.CASCADE,
+        verbose_name=_("submission"),
+        related_name="co_speakers",
+    )
+    email = models.EmailField(_("email"), db_collation=CASE_INSENSITIVE_COLLATION)
+    user = models.ForeignKey(
+        "users.User",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        verbose_name=_("user"),
+        related_name="+",
+    )
+    invited_at = models.DateTimeField(_("invited at"), null=True, blank=True)
+    accepted_at = models.DateTimeField(_("accepted at"), null=True, blank=True)
+    removed_at = models.DateTimeField(_("removed at"), null=True, blank=True)
+
+    objects = ActiveSubmissionCoSpeakerManager()
+    all_objects = SubmissionCoSpeakerQuerySet.as_manager()
+
+    def soft_delete(self):
+        self.removed_at = timezone.now()
+        self.accepted_at = None
+        super().save(update_fields=["removed_at", "accepted_at", "modified"])
+
+    def restore(self):
+        self.removed_at = None
+        if not self.user_id:
+            self.user = User.objects.filter(email=self.email).first()
+        super().save(update_fields=["removed_at", "user", "modified"])
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip()
+        email_changed = self._email_changed()
+
+        if email_changed:
+            self.accepted_at = None
+            self.invited_at = None
+
+        if not self.user_id or email_changed:
+            self.user = User.objects.filter(email=self.email).first()
+
+        super().save(*args, **kwargs)
+
+    def _email_changed(self) -> bool:
+        if self._state.adding:
+            return False
+
+        stored_email = (
+            SubmissionCoSpeaker.all_objects.filter(pk=self.pk)
+            .values_list("email", flat=True)
+            .first()
+        )
+        return (stored_email or "").lower() != self.email.lower()
+
+    def __str__(self):
+        return f"{self.email} for {self.submission.title}"
+
+    class Meta:
+        default_manager_name = "objects"
+        base_manager_name = "all_objects"
+        ordering = ["id"]
+        verbose_name = _("co-speaker")
+        verbose_name_plural = _("co-speakers")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["submission", "email"],
+                name="unique_submission_co_speaker_email",
+            )
+        ]
 
 
 class SubmissionType(models.Model):

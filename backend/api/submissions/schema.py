@@ -12,7 +12,12 @@ from conferences import models as conference_models
 from submissions import models as submission_models
 from voting.helpers import check_if_user_can_vote
 
-from .types import Submission, SubmissionTag
+from .types import (
+    CoSpeakerInvitation,
+    Submission,
+    SubmissionTag,
+    get_co_speaker_invitation,
+)
 
 
 @strawberry.type
@@ -96,15 +101,11 @@ class SubmissionsQuery:
         if audience_levels:
             qs = qs.filter(audience_level__id__in=audience_levels)
 
-        submission_ids = list(
-            qs.order_by("id").distinct().values_list("id", flat=True)
-        )
+        submission_ids = list(qs.order_by("id").distinct().values_list("id", flat=True))
         random.Random(user.id).shuffle(submission_ids)
 
         total_items = len(submission_ids)
-        page_submission_ids = submission_ids[
-            (page - 1) * page_size : page * page_size
-        ]
+        page_submission_ids = submission_ids[(page - 1) * page_size : page * page_size]
         submissions = conference.submissions.filter(id__in=page_submission_ids)
         if not only_accepted:
             # This relation is used by a permission check, so it is invisible to
@@ -128,6 +129,13 @@ class SubmissionsQuery:
             total_items=total_items,
             page=page,
         )
+
+    @strawberry.field(permission_classes=[IsAuthenticated])
+    def co_speaker_invitation(
+        self, info: Info, submission_id: strawberry.ID
+    ) -> CoSpeakerInvitation | None:
+        co_speaker = get_co_speaker_invitation(info, submission_id)
+        return CoSpeakerInvitation.from_model(co_speaker) if co_speaker else None
 
     @strawberry.field
     def submission_tags(self, info: Info) -> list[SubmissionTag]:

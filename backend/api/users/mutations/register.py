@@ -9,7 +9,8 @@ from django.core.validators import validate_email
 from api.context import Info
 from api.types import BaseErrorType
 from api.users.types import User
-from users import models
+from submissions import models as submission_models
+from users import models as user_models
 
 
 @strawberry.type
@@ -73,15 +74,16 @@ def register(info: Info, input: RegisterInput) -> RegisterResult:
     if validation_result := input.validate():
         return validation_result
 
-    user_email = models.User.objects.normalize_email(input.email)
-    if models.User.objects.filter(email=user_email).exists():
+    user_email = user_models.User.objects.normalize_email(input.email)
+    if user_models.User.objects.filter(email=user_email).exists():
         return EmailAlreadyUsed()
 
-    user = models.User.objects.create_user(
+    user = user_models.User.objects.create_user(
         email=input.email,
         password=input.password,
         full_name=input.fullname,
     )
+    submission_models.SubmissionCoSpeaker.objects.link_pending_to_user(user)
     user = authenticate(email=user_email, password=input.password)
     if not user:
         raise RuntimeError("Something went wrong")

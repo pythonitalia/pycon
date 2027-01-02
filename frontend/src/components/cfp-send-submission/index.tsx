@@ -77,6 +77,7 @@ export const CfpSendSubmission = () => {
           speakerMastodonHandle: input.participantMastodonHandle,
           speakerAvailabilities: input.speakerAvailabilities,
           doNotRecord: input.doNotRecord,
+          coSpeakerEmails: input.coSpeakerEmails,
         },
         language,
       },

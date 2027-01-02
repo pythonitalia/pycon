@@ -9,6 +9,8 @@ import base64
 from rest_framework.test import APIClient
 
 import pytest
+from django.db import connections
+from django.db.models.signals import pre_migrate
 from django.test.client import Client
 
 from languages.models import Language
@@ -16,6 +18,19 @@ from users.tests.factories import UserFactory
 
 from api.tests.fixtures import *  # noqa
 from pretix.tests.fixtures import *  # noqa
+
+
+def _create_case_insensitive_collation(using, **kwargs):
+    with connections[using].cursor() as cursor:
+        cursor.execute(
+            "CREATE COLLATION IF NOT EXISTS case_insensitive "
+            "(provider = icu, locale = 'und-u-ks-level2', deterministic = false)"
+        )
+
+
+# --nomigrations builds the test tables from the models, so the collation the
+# users migration creates must exist first.
+pre_migrate.connect(_create_case_insensitive_collation)
 
 
 @pytest.fixture()
@@ -124,13 +139,13 @@ def sent_emails(db):
     Fixture to capture and provide access to SentEmail objects created during tests.
     This fixture allows tests to verify email template usage and email creation
     without mocking the EmailTemplate class.
-    
+
     Returns:
         A callable that returns a QuerySet of SentEmail objects created during the test.
     """
     from notifications.models import SentEmail
-    
+
     def get_sent_emails():
         return SentEmail.objects.all()
-    
+
     return get_sent_emails

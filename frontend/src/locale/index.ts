@@ -1041,6 +1041,25 @@ If this new timing doesn't work for you, please don't hesitate to let us know be
     "cfp.materials.description":
       "Use this section to upload the slides or other materials you want to share with other attendees. Up to 3 files/urls are allowed.",
 
+    "cfp.coSpeakers.title": "Co-speakers",
+    "cfp.coSpeakers.description":
+      "Presenting with someone else? Add up to {max} co-speakers by email. We will email them an invitation, and they will appear on the proposal once they accept it. If they don't have an account yet, we will ask them to sign up with that email.",
+    "cfp.coSpeakers.emailPlaceholder": "co-speaker@example.com",
+    "cfp.coSpeakers.add": "Add co-speaker",
+    "cfp.coSpeakers.remove": "X",
+
+    "coSpeakerInvitation.title": "Co-speaker invitation",
+    "coSpeakerInvitation.description":
+      "{speakerName} invited you to present {proposalTitle} with them as a co-speaker.",
+    "coSpeakerInvitation.acceptDescription":
+      "Accept the invitation to appear as a co-speaker on the proposal and, if it is accepted, in the schedule.",
+    "coSpeakerInvitation.accept": "Accept invitation",
+    "coSpeakerInvitation.accepted": "You are a co-speaker on this proposal.",
+    "coSpeakerInvitation.viewProposal": "View the proposal",
+    "coSpeakerInvitation.notFound.title": "Invitation not found",
+    "coSpeakerInvitation.notFound.description":
+      "We couldn't find a co-speaker invitation for your account. Make sure you are logged in with the email address the invitation was sent to.",
+
     "talk.bookToAttend":
       "This event has limited capacity, you need to book a seat to attend.",
     "talk.bookCta": "Book now",
@@ -2368,6 +2387,23 @@ Clicca sulla casella per cambiare. Se lasciato vuoto, presumeremo che tu sia dis
     "cfp.materials.addURL": "URL",
     "cfp.materials.add": "Aggiungi",
     "cfp.materials.remove": "X",
+    "cfp.coSpeakers.title": "Co-speaker",
+    "cfp.coSpeakers.description":
+      "Presenti con qualcun altro? Aggiungi fino a {max} co-speaker tramite email. Gli invieremo un invito via email e compariranno nella proposta dopo averlo accettato. Se non hanno ancora un account, gli chiederemo di registrarsi con quell'email.",
+    "cfp.coSpeakers.emailPlaceholder": "co-speaker@example.com",
+    "cfp.coSpeakers.add": "Aggiungi co-speaker",
+    "cfp.coSpeakers.remove": "X",
+    "coSpeakerInvitation.title": "Invito come co-speaker",
+    "coSpeakerInvitation.description":
+      "{speakerName} ti ha invitato a presentare {proposalTitle} come co-speaker.",
+    "coSpeakerInvitation.acceptDescription":
+      "Accetta l'invito per comparire come co-speaker nella proposta e, se verrà accettata, nel programma.",
+    "coSpeakerInvitation.accept": "Accetta l'invito",
+    "coSpeakerInvitation.accepted": "Sei co-speaker di questa proposta.",
+    "coSpeakerInvitation.viewProposal": "Vedi la proposta",
+    "coSpeakerInvitation.notFound.title": "Invito non trovato",
+    "coSpeakerInvitation.notFound.description":
+      "Non abbiamo trovato un invito come co-speaker per il tuo account. Assicurati di aver effettuato l'accesso con l'indirizzo email a cui è stato inviato l'invito.",
     "fileInput.currentFile": "File attuale: {name}",
 
     "cfp.doNotRecordLabel": "Non registrare",

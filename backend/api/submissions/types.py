@@ -10,6 +10,7 @@ from api.languages.types import Language
 from api.utils import validate_url
 from api.voting.types import VoteType
 from files_upload import models as file_models
+from grants.tasks import get_name
 from i18n.strings import LazyI18nString
 from submissions import models
 from users import models as user_models
@@ -55,6 +56,18 @@ class SubmissionSpeaker:
     gender: str
     _user: strawberry.Private[user_models.User]
     _conference_id: strawberry.Private[int]
+
+    @classmethod
+    def from_user(
+        cls, user: user_models.User, conference_id: int
+    ) -> "SubmissionSpeaker":
+        return cls(
+            id=user.id,
+            full_name=user.full_name,
+            gender=user.gender,
+            _user=user,
+            _conference_id=conference_id,
+        )
 
     @strawberry_django.field
     def participant(
@@ -158,7 +171,7 @@ class Submission:
     @strawberry_django.field(
         only=["conference_id", "status"],
         select_related=["speaker"],
-        prefetch_related=["speaker__participants"],
+        prefetch_related=["speaker__participants", "co_speakers"],
     )
     def speaker(self, info: Info) -> SubmissionSpeaker | None:
         if not CanSeeSubmissionRestrictedFields().has_permission(
@@ -166,13 +179,29 @@ class Submission:
         ):
             return None
 
-        return SubmissionSpeaker(
-            id=self.speaker_id,
-            full_name=self.speaker.full_name,
-            gender=self.speaker.gender,
-            _user=self.speaker,
-            _conference_id=self.conference_id,
-        )
+        return SubmissionSpeaker.from_user(self.speaker, self.conference_id)
+
+    @strawberry_django.field(
+        only=["conference_id", "speaker_id", "status"],
+        prefetch_related=["co_speakers__user__participants"],
+    )
+    def co_speakers(self, info: Info) -> list[SubmissionSpeaker] | None:
+        if not CanSeeSubmissionRestrictedFields().has_permission(
+            self, info, is_speaker_data=True
+        ):
+            return None
+
+        return [
+            SubmissionSpeaker.from_user(co_speaker.user, self.conference_id)
+            for co_speaker in self.accepted_co_speakers
+        ]
+
+    @strawberry_django.field(only=["speaker_id"], prefetch_related=["co_speakers"])
+    def co_speaker_emails(self, info: Info) -> list[str] | None:
+        if not CanSeeSubmissionPrivateFields().has_permission(self, info):
+            return None
+
+        return [co_speaker.email for co_speaker in self.co_speakers.all()]
 
     @strawberry_django.field(only=["id"])
     def id(self, info: Info) -> strawberry.ID:
@@ -256,3 +285,48 @@ class SubmissionMaterialInput:
                 errors.add_error("url", "Invalid URL")
 
         return errors
+
+
+@strawberry.type
+class CoSpeakerInvitation:
+    id: strawberry.ID
+    speaker_name: str
+    accepted: bool
+    _title: strawberry.Private[LazyI18nString]
+
+    @strawberry.field
+    def title(self, language: str) -> str:
+        return self._title.localize(language)
+
+    @classmethod
+    def from_model(
+        cls, co_speaker: models.SubmissionCoSpeaker
+    ) -> "CoSpeakerInvitation":
+        submission = co_speaker.submission
+        return cls(
+            id=submission.hashid,
+            speaker_name=get_name(submission.speaker),
+            accepted=co_speaker.accepted_at is not None,
+            _title=submission.title,
+        )
+
+
+@strawberry.type
+class CoSpeakerInvitationNotFound:
+    message: str = "Co-speaker invitation not found"
+
+
+def get_co_speaker_invitation(
+    info: Info, submission_id: strawberry.ID
+) -> models.SubmissionCoSpeaker | None:
+    try:
+        submission = models.Submission.objects.get_by_hashid(submission_id)
+    except (models.Submission.DoesNotExist, IndexError):
+        return None
+
+    return (
+        models.SubmissionCoSpeaker.objects.invited(info.context.request.user)
+        .select_related("submission__speaker")
+        .filter(submission=submission)
+        .first()
+    )

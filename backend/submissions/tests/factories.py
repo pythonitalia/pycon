@@ -2,6 +2,7 @@ import random
 
 import factory.fuzzy
 from django.conf import settings
+from django.utils import timezone
 from factory.django import DjangoModelFactory
 
 from conferences.tests.factories import (
@@ -15,6 +16,7 @@ from languages.models import Language
 from users.tests.factories import UserFactory
 from submissions.models import (
     Submission,
+    SubmissionCoSpeaker,
     SubmissionComment,
     SubmissionTag,
     SubmissionType,
@@ -145,3 +147,19 @@ class ProposalMaterialFactory(DjangoModelFactory):
         model = ProposalMaterial
 
     proposal = factory.SubFactory(SubmissionFactory)
+
+
+class SubmissionCoSpeakerFactory(DjangoModelFactory):
+    class Meta:
+        model = SubmissionCoSpeaker
+
+    submission = factory.SubFactory(SubmissionFactory)
+    user = factory.SubFactory(UserFactory)
+    email = factory.LazyAttribute(
+        lambda o: o.user.email.lower() if o.user else "pending@example.org"
+    )
+
+    class Params:
+        invited = factory.Trait(invited_at=factory.LazyFunction(timezone.now))
+        accepted = factory.Trait(accepted_at=factory.LazyFunction(timezone.now))
+        removed = factory.Trait(removed_at=factory.LazyFunction(timezone.now))

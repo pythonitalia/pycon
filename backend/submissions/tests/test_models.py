@@ -1,5 +1,8 @@
-from submissions.models import Submission
-from submissions.tests.factories import SubmissionFactory
+from submissions.models import Submission, SubmissionCoSpeaker
+from submissions.tests.factories import SubmissionCoSpeakerFactory, SubmissionFactory
+from users.tests.factories import UserFactory
+import pytest
+from django.db import IntegrityError, transaction
 from pytest import mark
 
 from i18n.strings import LazyI18nString
@@ -56,4 +59,74 @@ def test_pending_status_not_automatically_synced():
     submission.refresh_from_db()
 
     assert submission.status == Submission.STATUS.rejected
-    assert submission.pending_status == Submission.STATUS.accepted  # Should remain unchanged
+    assert (
+        submission.pending_status == Submission.STATUS.accepted
+    )  # Should remain unchanged
+
+
+def test_co_speaker_email_keeps_its_case_and_links_existing_account():
+    user = UserFactory(email="co-speaker@example.org")
+
+    co_speaker = SubmissionCoSpeaker.objects.create(
+        submission=SubmissionFactory(), email=" Co-Speaker@Example.org "
+    )
+
+    assert co_speaker.email == "Co-Speaker@Example.org"
+    assert co_speaker.user == user
+
+
+def test_co_speaker_email_is_unique_per_submission_ignoring_case():
+    co_speaker = SubmissionCoSpeakerFactory(user=None, email="ester@example.org")
+    SubmissionCoSpeakerFactory(user=None, email="Ester@Example.org")
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        SubmissionCoSpeakerFactory(
+            submission=co_speaker.submission, user=None, email="Ester@Example.org"
+        )
+
+
+@mark.parametrize(
+    ("new_email", "expected_user", "stays_accepted"),
+    [
+        ("linked@example.org", "linked", True),
+        ("Linked@Example.org", "linked", True),
+        ("Other@Example.org", "other", False),
+        ("nobody@example.org", None, False),
+    ],
+)
+def test_co_speaker_user_and_acceptance_follow_email_changes(
+    new_email, expected_user, stays_accepted
+):
+    users = {
+        "linked": UserFactory(email="linked-account@example.org"),
+        "other": UserFactory(email="other@example.org"),
+    }
+    co_speaker = SubmissionCoSpeakerFactory(
+        user=users["linked"], email="linked@example.org", invited=True, accepted=True
+    )
+
+    co_speaker.email = new_email
+    co_speaker.save()
+
+    co_speaker.refresh_from_db()
+    assert co_speaker.user == users.get(expected_user)
+    assert (co_speaker.accepted_at is not None) is stays_accepted
+    assert (co_speaker.invited_at is not None) is stays_accepted
+
+
+def test_soft_deleted_co_speaker_is_hidden_and_cascades_on_submission_delete():
+    submission = SubmissionFactory()
+    active = SubmissionCoSpeakerFactory(submission=submission, accepted=True)
+    removed = SubmissionCoSpeakerFactory(
+        submission=submission, accepted=True, removed=True
+    )
+
+    assert list(submission.co_speakers.all()) == [active]
+    assert submission.accepted_co_speakers == [active]
+    assert list(SubmissionCoSpeaker.all_objects.filter(submission=submission)) == [
+        active,
+        removed,
+    ]
+
+    submission.delete()
+    assert not SubmissionCoSpeaker.all_objects.filter(pk=removed.pk).exists()

@@ -1,3 +1,10 @@
+from urllib.parse import urlencode, urljoin
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from django.utils.html import escape
+
 from notifications.models import EmailTemplate, EmailTemplateIdentifier
 from integrations import slack
 from grants.tasks import get_name
@@ -120,3 +127,51 @@ def send_proposal_in_waiting_list_email(proposal_id):
     )
 
     logger.info("Sending email to speaker in waiting list for proposal %s", proposal.id)
+
+
+@app.task
+@transaction.atomic
+def send_co_speaker_added_email(*, co_speaker_id):
+    from submissions.models import SubmissionCoSpeaker
+
+    co_speaker = (
+        SubmissionCoSpeaker.objects.select_for_update(of=("self",))
+        .select_related("submission__conference", "submission__speaker", "user")
+        .filter(id=co_speaker_id)
+        .first()
+    )
+
+    if not co_speaker or co_speaker.invited_at is not None:
+        return
+
+    proposal = co_speaker.submission
+    conference = proposal.conference
+    language_code = proposal.languages.first().code
+
+    recipient_email = co_speaker.user.email if co_speaker.user else co_speaker.email
+    proposal_url = urljoin(settings.FRONTEND_URL, f"/submission/{proposal.hashid}")
+    accept_path = f"/submission/{proposal.hashid}/co-speaker-invitation"
+
+    email_template = EmailTemplate.objects.for_conference(conference).get_by_identifier(
+        EmailTemplateIdentifier.proposal_co_speaker_added
+    )
+    email_template.send_email(
+        recipient=co_speaker.user,
+        recipient_email=recipient_email,
+        placeholders={
+            "conference_name": conference.name.localize(language_code),
+            "user_name": get_name(co_speaker.user, "there"),
+            # The email renderer does not autoescape, and the speaker writes these.
+            "speaker_name": escape(get_name(proposal.speaker)),
+            "proposal_title": escape(proposal.title.localize(language_code)),
+            "proposal_url": proposal_url,
+            "accept_url": urljoin(settings.FRONTEND_URL, accept_path),
+            "has_account": co_speaker.user is not None,
+            "signup_url": urljoin(
+                settings.FRONTEND_URL, f"/signup?{urlencode({'next': accept_path})}"
+            ),
+        },
+    )
+    SubmissionCoSpeaker.objects.filter(pk=co_speaker.pk).update(
+        invited_at=timezone.now()
+    )

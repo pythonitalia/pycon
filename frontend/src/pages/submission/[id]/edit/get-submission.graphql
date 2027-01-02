@@ -52,5 +52,6 @@ query GetSubmission($id: ID!, $language: String!) {
       fileUrl
       fileMimeType
     }
+    coSpeakerEmails
   }
 }

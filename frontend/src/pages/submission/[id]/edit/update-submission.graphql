@@ -59,6 +59,7 @@ mutation UpdateSubmission($input: UpdateSubmissionInput!, $language: String!) {
         fileUrl
         fileMimeType
       }
+      coSpeakerEmails
     }
 
     ... on SendSubmissionErrors {
@@ -87,6 +88,7 @@ mutation UpdateSubmission($input: UpdateSubmissionInput!, $language: String!) {
           fileId
           url
         }
+        validationCoSpeakerEmails: coSpeakerEmails
         nonFieldErrors
       }
     }

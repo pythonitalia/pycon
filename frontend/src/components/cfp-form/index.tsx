@@ -29,6 +29,7 @@ import {
 } from "../public-profile-card";
 import { AboutYouSection } from "./about-you-section";
 import { AvailabilitySection } from "./availability-section";
+import { CoSpeakersSection } from "./co-speakers-section";
 import { MaterialsSection } from "./materials-section";
 import { ProposalSection } from "./proposal-section";
 
@@ -54,6 +55,7 @@ export type GetErrorsKey =
   | "validationSpeakerFacebookUrl"
   | "validationSpeakerMastodonHandle"
   | "validationMaterials"
+  | "validationCoSpeakerEmails"
   | "nonFieldErrors";
 
 export type CfpFormFields = ParticipantFormFields & {
@@ -73,6 +75,7 @@ export type CfpFormFields = ParticipantFormFields & {
   speakerAvailabilities: { [time: number]: null | string };
   materials: any[];
   doNotRecord: boolean;
+  coSpeakerEmails: string[];
 };
 
 export type SubmissionStructure = {
@@ -102,6 +105,7 @@ export type SubmissionStructure = {
     fileMimeType: string;
   }[];
   doNotRecord: boolean;
+  coSpeakerEmails: string[];
 };
 
 type Props = {
@@ -152,6 +156,7 @@ export const CfpForm = ({
       },
       languages: [],
       speakerAvailabilities: {},
+      coSpeakerEmails: [],
     },
     {
       withIds: true,
@@ -211,6 +216,9 @@ export const CfpForm = ({
       speakerAvailabilities: formState.values.speakerAvailabilities,
       materials: formState.values.materials,
       doNotRecord: formState.values.doNotRecord,
+      coSpeakerEmails: (formState.values.coSpeakerEmails ?? [])
+        .map((email) => email.trim())
+        .filter(Boolean),
     });
   };
 
@@ -269,6 +277,7 @@ export const CfpForm = ({
         })),
       );
       formState.setField("doNotRecord", submission!.doNotRecord);
+      formState.setField("coSpeakerEmails", submission!.coSpeakerEmails ?? []);
     }
 
     if (participantData.me.participant) {
@@ -344,6 +353,10 @@ export const CfpForm = ({
       <Spacer size="medium" />
 
       <AboutYouSection getErrors={getErrors} formOptions={formOptions} />
+
+      <Spacer size="medium" />
+
+      <CoSpeakersSection formState={formState} getErrors={getErrors} />
 
       <Spacer size="medium" />
 

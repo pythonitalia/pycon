@@ -50,6 +50,16 @@ def speakers_user_ids(conference: Conference) -> Set[int]:
         )
         .distinct()
     )
+    submission_co_speakers = list(
+        ScheduleItem.objects.filter(
+            conference=conference,
+            submission__co_speakers__user_id__isnull=False,
+            submission__co_speakers__accepted_at__isnull=False,
+            submission__co_speakers__removed_at__isnull=True,
+        )
+        .values_list("submission__co_speakers__user_id", flat=True)
+        .distinct()
+    )
     additional_speakers = list(
         ScheduleItem.objects.filter(
             conference=conference, additional_speakers__user_id__isnull=False
@@ -57,7 +67,7 @@ def speakers_user_ids(conference: Conference) -> Set[int]:
         .values_list("additional_speakers__user_id", flat=True)
         .distinct()
     )
-    items = set(submission_speakers + additional_speakers)
+    items = set(submission_speakers + submission_co_speakers + additional_speakers)
     cache.set(cache_key, items, timeout=60 * 60 * 24 * 2)
     return items
 

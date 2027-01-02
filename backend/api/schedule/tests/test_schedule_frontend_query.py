@@ -19,7 +19,11 @@ from schedule.tests.factories import (
     ScheduleItemFactory,
     SlotFactory,
 )
-from submissions.tests.factories import SubmissionFactory, SubmissionTypeFactory
+from submissions.tests.factories import (
+    SubmissionCoSpeakerFactory,
+    SubmissionFactory,
+    SubmissionTypeFactory,
+)
 
 SCHEDULE_QUERY = """
 query Schedule($code: String!, $language: String!) {
@@ -127,7 +131,7 @@ query Schedule($code: String!, $language: String!) {
 @pytest.mark.parametrize("item_count", [1, 4])
 @pytest.mark.parametrize(
     ("item_source", "expected_queries"),
-    [("submission", 13), ("keynote", 14), ("additional", 13)],
+    [("submission", 14), ("co_speaker", 16), ("keynote", 14), ("additional", 13)],
 )
 @pytest.mark.django_db
 def test_frontend_schedule_query_is_constant(
@@ -151,7 +155,7 @@ def test_frontend_schedule_query_is_constant(
 
     for index in range(item_count):
         slot = SlotFactory(day=day, hour=time(9 + index), duration=30)
-        if item_source == "submission":
+        if item_source in ("submission", "co_speaker"):
             submission = SubmissionFactory(
                 conference=conference,
                 audience_level=audience_level,
@@ -161,6 +165,10 @@ def test_frontend_schedule_query_is_constant(
                 tags=[f"tag-{index}"],
             )
             speaker = submission.speaker
+            if item_source == "co_speaker":
+                speaker = SubmissionCoSpeakerFactory(
+                    submission=submission, accepted=True
+                ).user
             ScheduleItemFactory(
                 conference=conference,
                 slot=slot,
@@ -215,4 +223,40 @@ def test_frontend_schedule_query_is_constant(
         for item in slot["items"]
     ]
     assert len(items) == item_count
-    assert all(item["speakers"][0]["participant"]["photo"] for item in items)
+    assert all(item["speakers"][-1]["participant"]["photo"] for item in items)
+
+
+@pytest.mark.django_db
+def test_frontend_schedule_query_lists_each_linked_speaker_once(graphql_client):
+    conference = ConferenceFactory()
+    day = DayFactory(conference=conference, day=date(2026, 5, 29))
+    room = RoomFactory()
+    DayRoomThroughModel.objects.create(day=day, room=room)
+    submission = SubmissionFactory(conference=conference, status="accepted")
+    co_speaker = SubmissionCoSpeakerFactory(submission=submission, accepted=True).user
+    SubmissionCoSpeakerFactory(submission=submission)
+    SubmissionCoSpeakerFactory(submission=submission, user=None)
+    schedule_item = ScheduleItemFactory(
+        conference=conference,
+        slot=SlotFactory(day=day, hour=time(9), duration=30),
+        submission=submission,
+        type="submission",
+        rooms=[room],
+        language="en",
+    )
+    ScheduleItemAdditionalSpeakerFactory(scheduleitem=schedule_item, user=co_speaker)
+    additional_speaker = ScheduleItemAdditionalSpeakerFactory(
+        scheduleitem=schedule_item
+    ).user
+
+    response = graphql_client.query(
+        SCHEDULE_QUERY,
+        variables={"code": conference.code, "language": "en"},
+    )
+
+    [item] = response["data"]["conference"]["days"][0]["slots"][0]["items"]
+    assert [speaker["id"] for speaker in item["speakers"]] == [
+        str(submission.speaker_id),
+        str(co_speaker.id),
+        str(additional_speaker.id),
+    ]

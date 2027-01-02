@@ -184,6 +184,12 @@ class ScheduleItem:
                 ),
             ),
             Prefetch(
+                "submission__co_speakers__user__participants",
+                queryset=participant_models.Participant.objects.select_related(
+                    "photo_file"
+                ),
+            ),
+            Prefetch(
                 "additional_speakers__user__participants",
                 queryset=participant_models.Participant.objects.select_related(
                     "photo_file"
@@ -195,6 +201,9 @@ class ScheduleItem:
         schedule_item_speakers = []
         if self.submission_id:
             schedule_item_speakers.append(self.submission.speaker)
+            schedule_item_speakers.extend(
+                co_speaker.user for co_speaker in self.submission.accepted_co_speakers
+            )
 
         if self.keynote_id:
             schedule_item_speakers.extend(
@@ -206,7 +215,7 @@ class ScheduleItem:
         )
 
         speakers = []
-        for speaker in schedule_item_speakers:
+        for speaker in dict.fromkeys(schedule_item_speakers):
             if speaker is None:
                 continue
 
