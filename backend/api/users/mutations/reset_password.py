@@ -1,5 +1,6 @@
 from django.db.models import F
 from api.users.mutations.request_reset_password import create_reset_password_jti
+from users.login_throttle import reset_login_attempts
 from users.models import User as UserModel
 from django.utils.functional import cached_property
 import jwt
@@ -91,4 +92,5 @@ def reset_password(input: ResetPasswordInput) -> ResetPasswordResult:
     user.set_password(input.new_password)
     user.jwt_auth_id = F("jwt_auth_id") + 1
     user.save()
+    reset_login_attempts(user.email)
     return OperationSuccess(ok=True)

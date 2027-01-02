@@ -11,6 +11,7 @@ from api.context import Info
 from api.types import BaseErrorType
 from api.users.types import User
 from users import models
+from users.login_throttle import register_login_attempt, reset_login_attempts
 
 logger = logging.getLogger(__name__)
 
@@ -73,11 +74,18 @@ def login(info: Info, input: LoginInput) -> LoginResult:
     email = models.User.objects.normalize_email(input.email)
     password = input.password
 
+    if not register_login_attempt(email):
+        logger.warning("Too many login attempts for email=%s", input.email)
+        return LoginErrors.with_error(
+            "email", "Too many login attempts, please try again later"
+        )
+
     user = authenticate(email=email, password=password)
 
     if not user or not user.is_active:
         return WrongEmailOrPassword()
 
+    reset_login_attempts(email)
     django_login(info.context.request, user)
     logger.info("Login completed with success for email=%s", input.email)
     return LoginSuccess(user=user)
