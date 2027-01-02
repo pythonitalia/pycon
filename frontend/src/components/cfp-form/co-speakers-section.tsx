@@ -31,6 +31,8 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
   const setCoSpeakerEmails = (emails: string[]) =>
     formState.setField("coSpeakerEmails", emails);
 
+  const addEmail = () => setCoSpeakerEmails([...coSpeakerEmails, ""]);
+
   const updateEmail = (index: number, value: string) =>
     setCoSpeakerEmails(
       coSpeakerEmails.map((email, emailIndex) =>
@@ -78,10 +80,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
                   variant="secondary"
                   background="red"
                   type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    removeEmail(index);
-                  }}
+                  onClick={() => removeEmail(index)}
                 >
                   <FormattedMessage id="cfp.coSpeakers.remove" />
                 </Button>
@@ -100,10 +99,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
               type="button"
               size="small"
               disabled={coSpeakerEmails.length >= MAX_CO_SPEAKERS}
-              onClick={(e) => {
-                e.preventDefault();
-                setCoSpeakerEmails([...coSpeakerEmails, ""]);
-              }}
+              onClick={addEmail}
             >
               <FormattedMessage id="cfp.coSpeakers.add" />
             </Button>

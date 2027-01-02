@@ -57,6 +57,18 @@ class SubmissionSpeaker:
     _user: strawberry.Private[user_models.User]
     _conference_id: strawberry.Private[int]
 
+    @classmethod
+    def from_user(
+        cls, user: user_models.User, conference_id: int
+    ) -> "SubmissionSpeaker":
+        return cls(
+            id=user.id,
+            full_name=user.full_name,
+            gender=user.gender,
+            _user=user,
+            _conference_id=conference_id,
+        )
+
     @strawberry_django.field
     def participant(
         self,
@@ -167,13 +179,7 @@ class Submission:
         ):
             return None
 
-        return SubmissionSpeaker(
-            id=self.speaker_id,
-            full_name=self.speaker.full_name,
-            gender=self.speaker.gender,
-            _user=self.speaker,
-            _conference_id=self.conference_id,
-        )
+        return SubmissionSpeaker.from_user(self.speaker, self.conference_id)
 
     @strawberry_django.field(
         only=["conference_id", "speaker_id", "status"],
@@ -186,13 +192,7 @@ class Submission:
             return None
 
         return [
-            SubmissionSpeaker(
-                id=co_speaker.user_id,
-                full_name=co_speaker.user.full_name,
-                gender=co_speaker.user.gender,
-                _user=co_speaker.user,
-                _conference_id=self.conference_id,
-            )
+            SubmissionSpeaker.from_user(co_speaker.user, self.conference_id)
             for co_speaker in self.accepted_co_speakers
         ]
 
