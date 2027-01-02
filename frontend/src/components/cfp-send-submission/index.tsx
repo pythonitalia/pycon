@@ -2,7 +2,11 @@ import React from "react";
 
 import { useRouter } from "next/router";
 
-import { CfpForm, type CfpFormFields } from "~/components/cfp-form";
+import {
+  CfpForm,
+  type CfpFormFields,
+  updateParticipantAvailabilitiesCache,
+} from "~/components/cfp-form";
 import { useCurrentLanguage } from "~/locale/context";
 import {
   type SendSubmissionMutation,
@@ -16,35 +20,8 @@ export const CfpSendSubmission = () => {
   const router = useRouter();
   const language = useCurrentLanguage();
 
-  const [sendSubmission, { loading, error, data }] = useSendSubmissionMutation({
-    update(cache, { data: updateData }) {
-      const query = readMeSubmissionsQueryCache<SendSubmissionMutation>({
-        cache,
-        variables: {
-          conference: code,
-          language,
-        },
-      });
-
-      if (!query || updateData?.mutationOp.__typename !== "Submission") {
-        return;
-      }
-
-      writeMeSubmissionsQueryCache<SendSubmissionMutation>({
-        cache,
-        variables: {
-          conference: code,
-          language,
-        },
-        data: {
-          me: {
-            ...query.me,
-            submissions: [...query.me.submissions, updateData!.mutationOp],
-          },
-        },
-      });
-    },
-  });
+  const [sendSubmission, { loading, error, data }] =
+    useSendSubmissionMutation();
 
   const onSubmit = async (input: CfpFormFields) => {
     if (loading) {
@@ -52,6 +29,41 @@ export const CfpSendSubmission = () => {
     }
 
     const response = await sendSubmission({
+      update(cache, { data: updateData }) {
+        if (updateData?.mutationOp.__typename !== "Submission") {
+          return;
+        }
+
+        const query = readMeSubmissionsQueryCache<SendSubmissionMutation>({
+          cache,
+          variables: {
+            conference: code,
+            language,
+          },
+        });
+
+        if (query) {
+          writeMeSubmissionsQueryCache<SendSubmissionMutation>({
+            cache,
+            variables: {
+              conference: code,
+              language,
+            },
+            data: {
+              me: {
+                ...query.me,
+                submissions: [...query.me.submissions, updateData.mutationOp],
+              },
+            },
+          });
+        }
+
+        updateParticipantAvailabilitiesCache(
+          cache,
+          code,
+          input.speakerAvailabilities,
+        );
+      },
       variables: {
         input: {
           conference: code,

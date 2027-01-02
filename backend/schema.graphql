@@ -1387,7 +1387,7 @@ input SendSubmissionInput {
   speakerLinkedinUrl: String!
   speakerFacebookUrl: String!
   speakerMastodonHandle: String!
-  speakerAvailabilities: JSON!
+  speakerAvailabilities: JSON = null
   topic: ID = null
   tags: [ID!]! = []
   doNotRecord: Boolean! = false
@@ -1837,7 +1837,7 @@ input UpdateSubmissionInput {
   speakerLinkedinUrl: String!
   speakerFacebookUrl: String!
   speakerMastodonHandle: String!
-  speakerAvailabilities: JSON!
+  speakerAvailabilities: JSON = null
   topic: ID = null
   tags: [ID!] = null
   materials: [SubmissionMaterialInput!]! = []

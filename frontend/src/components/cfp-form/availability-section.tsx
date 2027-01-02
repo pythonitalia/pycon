@@ -11,13 +11,78 @@ import { FormattedMessage } from "react-intl";
 import { useCurrentLanguage } from "~/locale/context";
 import type { CfpFormQuery } from "~/types";
 
-const CHOICES = ["available", "preferred", "unavailable"];
-const RANGES = ["am", "pm"];
+export type AvailabilityChoice = "available" | "preferred" | "unavailable";
+export type SelectedAvailability = Exclude<AvailabilityChoice, "available">;
+export type SpeakerAvailabilities = Record<string, SelectedAvailability>;
+type RawSpeakerAvailabilities =
+  | Record<string, string | null | undefined>
+  | null
+  | undefined;
+
+const CHOICES: AvailabilityChoice[] = ["available", "preferred", "unavailable"];
+const RANGES = ["am", "pm"] as const;
+
+const getAvailabilityDays = (start: string, end: string) => {
+  const parsedStart = addDays(parseISO(start), 1);
+  const parsedEnd = parseISO(end);
+  return eachDayOfInterval({ start: parsedStart, end: parsedEnd });
+};
+
+export const getAvailabilitySlotKeys = (start: string, end: string) => {
+  const keys = new Set<string>();
+
+  for (const day of getAvailabilityDays(start, end)) {
+    const formattedDay = format(day, "yyyy-MM-dd");
+    for (const hour of RANGES) {
+      keys.add(`${formattedDay}@${hour}`);
+    }
+  }
+
+  return keys;
+};
+
+export const normalizeSpeakerAvailabilities = (
+  availabilities: RawSpeakerAvailabilities,
+  validKeys?: Set<string>,
+): SpeakerAvailabilities => {
+  const normalized: SpeakerAvailabilities = {};
+
+  if (!availabilities || typeof availabilities !== "object") {
+    return normalized;
+  }
+
+  for (const [date, choice] of Object.entries(availabilities)) {
+    if (
+      (choice === "preferred" || choice === "unavailable") &&
+      (!validKeys || validKeys.has(date))
+    ) {
+      normalized[date] = choice;
+    }
+  }
+
+  return normalized;
+};
+
+export const updateSpeakerAvailability = (
+  availabilities: RawSpeakerAvailabilities,
+  date: string,
+  choice: AvailabilityChoice,
+): SpeakerAvailabilities => {
+  const nextAvailabilities = normalizeSpeakerAvailabilities(availabilities);
+
+  if (choice === "available") {
+    delete nextAvailabilities[date];
+  } else {
+    nextAvailabilities[date] = choice;
+  }
+
+  return nextAvailabilities;
+};
 
 type Props = {
   conferenceData: CfpFormQuery;
-  speakerAvailabilities: any;
-  onChangeAvailability: any;
+  speakerAvailabilities: SpeakerAvailabilities;
+  onChangeAvailability: (date: string, choice: AvailabilityChoice) => void;
 };
 export const AvailabilitySection = ({
   conferenceData,
@@ -28,9 +93,7 @@ export const AvailabilitySection = ({
   const {
     conference: { start, end },
   } = conferenceData;
-  const parsedStart = addDays(parseISO(start), 1);
-  const parsedEnd = parseISO(end);
-  const daysBetween = eachDayOfInterval({ start: parsedStart, end: parsedEnd });
+  const daysBetween = getAvailabilityDays(start, end);
   const dateFormatter = new Intl.DateTimeFormat(language, {
     day: "2-digit",
     month: "long",
@@ -88,11 +151,12 @@ export const AvailabilitySection = ({
               </div>
               {daysBetween.map((day) => {
                 const availabilityDate = `${format(day, "yyyy-MM-dd")}@${hour}`;
-                const currentChoice =
-                  speakerAvailabilities?.[availabilityDate] || "available";
+                const currentChoice: AvailabilityChoice =
+                  speakerAvailabilities?.[availabilityDate] ?? "available";
 
                 return (
                   <div
+                    key={availabilityDate}
                     className="w-full cursor-pointer text-center p-1 bg-grey-50 hover:bg-grey-100"
                     onClick={(_) => {
                       const nextChoice =

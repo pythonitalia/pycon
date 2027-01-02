@@ -220,8 +220,8 @@ class SendSubmissionInput(BaseSubmissionInput):
     speaker_linkedin_url: str
     speaker_facebook_url: str
     speaker_mastodon_handle: str
-    speaker_availabilities: JSON
 
+    speaker_availabilities: Optional[JSON] = strawberry.field(default=None)
     topic: Optional[strawberry.ID] = strawberry.field(default=None)
     tags: list[strawberry.ID] = strawberry.field(default_factory=list)
     do_not_record: bool = strawberry.field(default=False)
@@ -250,8 +250,8 @@ class UpdateSubmissionInput(BaseSubmissionInput):
     speaker_linkedin_url: str
     speaker_facebook_url: str
     speaker_mastodon_handle: str
-    speaker_availabilities: JSON
 
+    speaker_availabilities: Optional[JSON] = strawberry.field(default=None)
     topic: Optional[strawberry.ID] = strawberry.field(default=None)
     tags: Optional[list[strawberry.ID]] = strawberry.field(default=None)
     materials: list[SubmissionMaterialInput] = strawberry.field(default_factory=list)
@@ -406,7 +406,7 @@ class SubmissionsMutations:
                 "linkedin_url": input.speaker_linkedin_url,
                 "facebook_url": input.speaker_facebook_url,
                 "mastodon_handle": input.speaker_mastodon_handle,
-                "speaker_availabilities": input.speaker_availabilities,
+                "speaker_availabilities": input.speaker_availabilities or {},
             },
         )
 
@@ -484,7 +484,7 @@ class SubmissionsMutations:
                 "linkedin_url": input.speaker_linkedin_url,
                 "facebook_url": input.speaker_facebook_url,
                 "mastodon_handle": input.speaker_mastodon_handle,
-                "speaker_availabilities": input.speaker_availabilities,
+                "speaker_availabilities": input.speaker_availabilities or {},
             },
         )
 

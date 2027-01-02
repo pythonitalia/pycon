@@ -73,11 +73,14 @@ def _submit_proposal(client, conference, submission, **kwargs):
     }
 
     override_conference = kwargs.pop("override_conference", None)
+    omit_speaker_availabilities = kwargs.pop("omit_speaker_availabilities", False)
 
     variables = {
         **defaults,
         **kwargs,
     }
+    if omit_speaker_availabilities:
+        variables.pop("speakerAvailabilities", None)
     if override_conference:
         variables["conference"] = override_conference
 
@@ -1310,3 +1313,36 @@ def test_submit_talk_with_do_not_record_true(graphql_client, user):
 
     talk = Submission.objects.get_by_hashid(resp["data"]["sendSubmission"]["id"])
     assert talk.do_not_record is True
+
+
+@mark.parametrize(
+    "availability_kwargs",
+    [
+        {"speakerAvailabilities": None},
+        {"omit_speaker_availabilities": True},
+    ],
+)
+def test_submit_talk_with_null_or_omitted_speaker_availabilities(
+    graphql_client, user, availability_kwargs
+):
+    graphql_client.force_login(user)
+
+    conference = ConferenceFactory(
+        topics=("my-topic",),
+        languages=("en",),
+        submission_types=("talk",),
+        active_cfp=True,
+        durations=("50",),
+        audience_levels=("Beginner",),
+    )
+
+    EmailTemplateFactory(
+        conference=conference,
+        identifier=EmailTemplateIdentifier.proposal_received_confirmation,
+    )
+
+    resp, _ = _submit_talk(graphql_client, conference, **availability_kwargs)
+
+    assert resp["data"]["sendSubmission"]["__typename"] == "Submission"
+    participant = Participant.objects.get(conference=conference, user_id=user.id)
+    assert participant.speaker_availabilities == {}

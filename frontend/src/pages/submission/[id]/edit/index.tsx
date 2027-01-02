@@ -11,6 +11,7 @@ import {
   CfpForm,
   type CfpFormFields,
   type SubmissionStructure,
+  updateParticipantAvailabilitiesCache,
 } from "~/components/cfp-form";
 import { prefetchSharedQueries } from "~/helpers/prefetch";
 import { useCurrentLanguage } from "~/locale/context";
@@ -43,6 +44,17 @@ export const EditSubmissionPage = () => {
 
   const onSubmit = async (input: CfpFormFields) => {
     const response = await updateSubmission({
+      update(cache, { data: updateData }) {
+        if (updateData?.mutationOp.__typename !== "Submission") {
+          return;
+        }
+
+        updateParticipantAvailabilitiesCache(
+          cache,
+          code,
+          input.speakerAvailabilities,
+        );
+      },
       variables: {
         input: {
           instance: id!,
