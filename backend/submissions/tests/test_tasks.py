@@ -172,6 +172,8 @@ def test_send_co_speaker_added_email(sent_emails, settings, has_account):
 
     send_co_speaker_added_email(co_speaker_id=co_speaker.id)
 
+    co_speaker.refresh_from_db()
+    assert co_speaker.invited_at is not None
     sent_email = sent_emails().get()
     assert sent_email.recipient == co_speaker.user
     assert sent_email.recipient_email == (
@@ -203,20 +205,42 @@ def test_send_co_speaker_added_email_once_per_submission_and_email(
         conference=submission.conference,
         identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
     )
-    removed_co_speaker = SubmissionCoSpeakerFactory(
+    co_speaker = SubmissionCoSpeakerFactory(
         submission=submission, user=None, email="ester@example.org"
     )
-    send_co_speaker_added_email(co_speaker_id=removed_co_speaker.id)
-    removed_co_speaker.delete()
+    send_co_speaker_added_email(co_speaker_id=co_speaker.id)
+    sent_emails().get().mark_as_sent("message-1")
+    co_speaker.soft_delete()
 
-    readded_submission = (
-        submission
-        if same_submission
-        else SubmissionFactory(conference=submission.conference, languages=["en"])
-    )
-    readded_co_speaker = SubmissionCoSpeakerFactory(
-        submission=readded_submission, user=None, email="Ester@example.org"
-    )
+    if same_submission:
+        co_speaker.restore()
+        readded_co_speaker = co_speaker
+    else:
+        readded_co_speaker = SubmissionCoSpeakerFactory(
+            submission=SubmissionFactory(
+                conference=submission.conference, languages=["en"]
+            ),
+            user=None,
+            email="Ester@example.org",
+        )
+
     send_co_speaker_added_email(co_speaker_id=readded_co_speaker.id)
 
     assert sent_emails().count() == expected_emails
+
+
+def test_send_co_speaker_added_email_skips_removed_co_speaker(sent_emails):
+    submission = SubmissionFactory(languages=["en"])
+    EmailTemplateFactory(
+        conference=submission.conference,
+        identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
+    )
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=submission, user=None, email="ester@example.org", removed=True
+    )
+
+    send_co_speaker_added_email(co_speaker_id=co_speaker.id)
+
+    co_speaker.refresh_from_db()
+    assert co_speaker.invited_at is None
+    assert not sent_emails().exists()

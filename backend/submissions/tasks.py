@@ -1,9 +1,11 @@
 from urllib.parse import urlencode, urljoin
 
 from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
 from django.utils.html import escape
 
-from notifications.models import EmailTemplate, EmailTemplateIdentifier, SentEmail
+from notifications.models import EmailTemplate, EmailTemplateIdentifier
 from integrations import slack
 from grants.tasks import get_name
 from users.models import User
@@ -128,18 +130,18 @@ def send_proposal_in_waiting_list_email(proposal_id):
 
 
 @app.task
+@transaction.atomic
 def send_co_speaker_added_email(*, co_speaker_id):
     from submissions.models import SubmissionCoSpeaker
 
     co_speaker = (
-        SubmissionCoSpeaker.objects.select_related(
-            "submission__conference", "submission__speaker", "user"
-        )
+        SubmissionCoSpeaker.objects.select_for_update(of=("self",))
+        .select_related("submission__conference", "submission__speaker", "user")
         .filter(id=co_speaker_id)
         .first()
     )
 
-    if not co_speaker:
+    if not co_speaker or co_speaker.invited_at is not None:
         return
 
     proposal = co_speaker.submission
@@ -149,14 +151,6 @@ def send_co_speaker_added_email(*, co_speaker_id):
     recipient_email = co_speaker.user.email if co_speaker.user else co_speaker.email
     proposal_url = urljoin(settings.FRONTEND_URL, f"/submission/{proposal.hashid}")
     accept_path = f"/submission/{proposal.hashid}/co-speaker-invitation"
-
-    # Removing and re-adding a co-speaker must not email them again.
-    if SentEmail.objects.filter(
-        email_template__identifier=EmailTemplateIdentifier.proposal_co_speaker_added,
-        recipient_email__iexact=recipient_email,
-        placeholders__proposal_url=proposal_url,
-    ).exists():
-        return
 
     email_template = EmailTemplate.objects.for_conference(conference).get_by_identifier(
         EmailTemplateIdentifier.proposal_co_speaker_added
@@ -177,4 +171,7 @@ def send_co_speaker_added_email(*, co_speaker_id):
                 settings.FRONTEND_URL, f"/signup?{urlencode({'next': accept_path})}"
             ),
         },
+    )
+    SubmissionCoSpeaker.objects.filter(pk=co_speaker.pk).update(
+        invited_at=timezone.now()
     )

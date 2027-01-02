@@ -139,13 +139,14 @@ def test_voting_closed_and_user_is_authenticated(
 @pytest.mark.parametrize(
     ("stage", "viewer", "sees_co_speakers", "sees_co_speaker_emails"),
     [
-        ("proposed", "speaker", False, True),
-        ("proposed", "co_speaker", False, False),
+        ("proposed", "speaker", True, True),
+        ("proposed", "co_speaker", True, False),
         ("proposed", "staff", True, True),
         ("proposed", "voter", False, False),
         ("accepted", "speaker", True, True),
         ("accepted", "voter", True, False),
         ("scheduled", "voter", True, False),
+        ("ranked", "voter", True, False),
     ],
 )
 def test_co_speakers_visibility(
@@ -169,6 +170,8 @@ def test_co_speakers_visibility(
             conference=submission.conference,
             type=ScheduleItem.TYPES.talk,
         )
+    elif stage == "ranked":
+        RankRequestFactory(conference=submission.conference, is_public=True)
     co_speaker = SubmissionCoSpeakerFactory(submission=submission, accepted=True)
     invited_co_speaker = SubmissionCoSpeakerFactory(submission=submission)
     SubmissionCoSpeakerFactory(

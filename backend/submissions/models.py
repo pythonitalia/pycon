@@ -1,6 +1,7 @@
 from django.core import exceptions
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from model_utils import Choices
@@ -10,7 +11,11 @@ from api.helpers.ids import encode_hashid
 from i18n.fields import I18nCharField, I18nTextField
 from users.models import CASE_INSENSITIVE_COLLATION, User
 
-from .querysets import SubmissionCoSpeakerQuerySet, SubmissionQuerySet
+from .querysets import (
+    ActiveSubmissionCoSpeakerManager,
+    SubmissionCoSpeakerQuerySet,
+    SubmissionQuerySet,
+)
 
 
 class SubmissionTag(models.Model):
@@ -211,7 +216,9 @@ class Submission(TimeStampedModel):
         return [
             co_speaker
             for co_speaker in self.co_speakers.all()
-            if co_speaker.accepted_at and co_speaker.user_id
+            if co_speaker.accepted_at
+            and co_speaker.user_id
+            and not co_speaker.removed_at
         ]
 
     @property
@@ -263,9 +270,23 @@ class SubmissionCoSpeaker(TimeStampedModel):
         verbose_name=_("user"),
         related_name="+",
     )
+    invited_at = models.DateTimeField(_("invited at"), null=True, blank=True)
     accepted_at = models.DateTimeField(_("accepted at"), null=True, blank=True)
+    removed_at = models.DateTimeField(_("removed at"), null=True, blank=True)
 
-    objects = SubmissionCoSpeakerQuerySet().as_manager()
+    objects = ActiveSubmissionCoSpeakerManager()
+    all_objects = SubmissionCoSpeakerQuerySet.as_manager()
+
+    def soft_delete(self):
+        self.removed_at = timezone.now()
+        self.accepted_at = None
+        super().save(update_fields=["removed_at", "accepted_at", "modified"])
+
+    def restore(self):
+        self.removed_at = None
+        if not self.user_id:
+            self.user = User.objects.filter(email=self.email).first()
+        super().save(update_fields=["removed_at", "user", "modified"])
 
     def save(self, *args, **kwargs):
         self.email = self.email.strip()
@@ -273,6 +294,7 @@ class SubmissionCoSpeaker(TimeStampedModel):
 
         if email_changed:
             self.accepted_at = None
+            self.invited_at = None
 
         if not self.user_id or email_changed:
             self.user = User.objects.filter(email=self.email).first()
@@ -284,7 +306,7 @@ class SubmissionCoSpeaker(TimeStampedModel):
             return False
 
         stored_email = (
-            SubmissionCoSpeaker.objects.filter(pk=self.pk)
+            SubmissionCoSpeaker.all_objects.filter(pk=self.pk)
             .values_list("email", flat=True)
             .first()
         )
@@ -294,6 +316,8 @@ class SubmissionCoSpeaker(TimeStampedModel):
         return f"{self.email} for {self.submission.title}"
 
     class Meta:
+        default_manager_name = "objects"
+        base_manager_name = "all_objects"
         ordering = ["id"]
         verbose_name = _("co-speaker")
         verbose_name_plural = _("co-speakers")

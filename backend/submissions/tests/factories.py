@@ -160,4 +160,6 @@ class SubmissionCoSpeakerFactory(DjangoModelFactory):
     )
 
     class Params:
+        invited = factory.Trait(invited_at=factory.LazyFunction(timezone.now))
         accepted = factory.Trait(accepted_at=factory.LazyFunction(timezone.now))
+        removed = factory.Trait(removed_at=factory.LazyFunction(timezone.now))

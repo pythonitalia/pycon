@@ -233,13 +233,60 @@ class SubmissionCoSpeakerFormSet(BaseInlineFormSet):
         if len(emails) != len(set(emails)):
             raise ValidationError(_("Each co-speaker email can only be added once."))
 
+    def _removed_for_email(self, email: str, *, exclude_pk=None):
+        qs = SubmissionCoSpeaker.all_objects.filter(
+            submission=self.instance,
+            email=email,
+            removed_at__isnull=False,
+        )
+        if exclude_pk is not None:
+            qs = qs.exclude(pk=exclude_pk)
+        return qs.first()
+
+    def delete_existing(self, obj, commit=True):
+        if commit:
+            obj.soft_delete()
+
+    def save_new(self, form, commit=True):
+        email = form.cleaned_data["email"].strip()
+        removed = self._removed_for_email(email)
+        if not removed:
+            return super().save_new(form, commit=commit)
+
+        removed.email = email
+        removed.accepted_at = form.cleaned_data.get("accepted_at")
+        removed.removed_at = None
+        if commit:
+            removed.save()
+        return removed
+
+    def save_existing(self, form, obj, commit=True):
+        if not commit:
+            return super().save_existing(form, obj, commit=False)
+
+        removed = self._removed_for_email(
+            form.cleaned_data["email"].strip(), exclude_pk=obj.pk
+        )
+        if not removed:
+            return super().save_existing(form, obj, commit=True)
+
+        invited_at = removed.invited_at
+        removed.delete()
+        saved = super().save_existing(form, obj, commit=True)
+        if invited_at:
+            SubmissionCoSpeaker.objects.filter(pk=saved.pk).update(
+                invited_at=invited_at
+            )
+            saved.invited_at = invited_at
+        return saved
+
 
 class SubmissionCoSpeakerInline(admin.TabularInline):
     model = SubmissionCoSpeaker
     formset = SubmissionCoSpeakerFormSet
     extra = 0
-    fields = ("email", "user", "accepted_at")
-    readonly_fields = ("user",)
+    fields = ("email", "user", "invited_at", "accepted_at")
+    readonly_fields = ("user", "invited_at")
 
 
 @admin.register(Submission)

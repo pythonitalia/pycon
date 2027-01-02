@@ -61,6 +61,7 @@ def convert_user_to_endpoint(user: User) -> Endpoint:
             | Q(
                 submission__co_speakers__user_id=user.id,
                 submission__co_speakers__accepted_at__isnull=False,
+                submission__co_speakers__removed_at__isnull=True,
             )
             | Q(additional_speakers__user_id=user.id)
         )

@@ -102,7 +102,7 @@ def test_co_speaker_user_and_acceptance_follow_email_changes(
         "other": UserFactory(email="other@example.org"),
     }
     co_speaker = SubmissionCoSpeakerFactory(
-        user=users["linked"], email="linked@example.org", accepted=True
+        user=users["linked"], email="linked@example.org", invited=True, accepted=True
     )
 
     co_speaker.email = new_email
@@ -111,3 +111,22 @@ def test_co_speaker_user_and_acceptance_follow_email_changes(
     co_speaker.refresh_from_db()
     assert co_speaker.user == users.get(expected_user)
     assert (co_speaker.accepted_at is not None) is stays_accepted
+    assert (co_speaker.invited_at is not None) is stays_accepted
+
+
+def test_soft_deleted_co_speaker_is_hidden_and_cascades_on_submission_delete():
+    submission = SubmissionFactory()
+    active = SubmissionCoSpeakerFactory(submission=submission, accepted=True)
+    removed = SubmissionCoSpeakerFactory(
+        submission=submission, accepted=True, removed=True
+    )
+
+    assert list(submission.co_speakers.all()) == [active]
+    assert submission.accepted_co_speakers == [active]
+    assert list(SubmissionCoSpeaker.all_objects.filter(submission=submission)) == [
+        active,
+        removed,
+    ]
+
+    submission.delete()
+    assert not SubmissionCoSpeaker.all_objects.filter(pk=removed.pk).exists()

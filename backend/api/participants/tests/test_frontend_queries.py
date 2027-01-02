@@ -179,6 +179,13 @@ def test_frontend_public_participant_query(
     )
     SubmissionCoSpeakerFactory(submission=invited_proposal, user=participant.user)
     SubmissionCoSpeakerFactory(submission=invited_proposal, accepted=True)
+    SubmissionCoSpeakerFactory(
+        submission__conference=participant.conference,
+        submission__status=Submission.STATUS.accepted,
+        user=participant.user,
+        accepted=True,
+        removed=True,
+    )
 
     with django_assert_num_queries(3):
         response = graphql_client.query(

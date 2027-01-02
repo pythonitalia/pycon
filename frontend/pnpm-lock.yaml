@@ -197,8 +197,8 @@ importers:
         specifier: ^4.4.2
         version: 4.4.2(graphql@16.14.0)
       '@python-italia/pycon-styleguide':
-        specifier: 0.1.210
-        version: 0.1.210(clsx@1.2.1)(date-fns@4.3.0)(react-dom@19.2.7(react@19.2.7))(react-use@17.6.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)(typescript@5.9.3)
+        specifier: 0.1.212
+        version: 0.1.212(clsx@1.2.1)(date-fns@4.3.0)(react-dom@19.2.7(react@19.2.7))(react-use@17.6.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)(typescript@5.9.3)
       '@sentry/nextjs':
         specifier: ^9.47.1
         version: 9.47.1(@opentelemetry/context-async-hooks@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/core@1.30.1(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@1.30.1(@opentelemetry/api@1.9.1))(next@16.4.5(@babel/core@7.29.0(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@types/node@14.18.63)(babel-plugin-macros@3.1.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)(supports-color@8.1.1)(webpack@5.107.1(postcss@8.5.15))
@@ -1754,8 +1754,8 @@ packages:
   '@python-italia/eslint-config@1.0.13':
     resolution: {integrity: sha512-5H+vykXms8OnVBs4nn6Yu5n1+/EfmJObIhVneMLbIwBPvzsGs6rtnSw3Fnu0e+rZip8BYj2l7QUBn82Ohvxo2Q==}
 
-  '@python-italia/pycon-styleguide@0.1.210':
-    resolution: {integrity: sha512-dfpzw2hnPwCzzYTRt+FLm7OzBxQZQ/K70asJkkGoMf0upFnUfN1bYNH8FWdXPAEGen+ZsFTZ0epOHgQjBMLR+Q==}
+  '@python-italia/pycon-styleguide@0.1.212':
+    resolution: {integrity: sha512-GEHxJIIUg/jTRAKsD1wDNRXbkpMLokKeK861z3EEO3P+L6kIo+FIbXDmOxefAnWHQ+hksdNffXP3cYNH++pN1A==}
     peerDependencies:
       clsx: ^1.1.1
       date-fns: ^2.28.0
@@ -2049,6 +2049,7 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/core@9.47.1':
@@ -7440,7 +7441,7 @@ snapshots:
       - next
       - supports-color
 
-  '@python-italia/pycon-styleguide@0.1.210(clsx@1.2.1)(date-fns@4.3.0)(react-dom@19.2.7(react@19.2.7))(react-use@17.6.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)(typescript@5.9.3)':
+  '@python-italia/pycon-styleguide@0.1.212(clsx@1.2.1)(date-fns@4.3.0)(react-dom@19.2.7(react@19.2.7))(react-use@17.6.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react@19.2.7)(typescript@5.9.3)':
     dependencies:
       clsx: 1.2.1
       date-fns: 4.3.0

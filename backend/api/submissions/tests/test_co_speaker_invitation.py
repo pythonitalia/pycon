@@ -33,6 +33,7 @@ ACCEPT_MUTATION = """
 VIEWERS = [
     ("linked", True),
     ("registered_after_invite", True),
+    ("removed", False),
     ("speaker", False),
     ("other", False),
     ("same_email_as_linked_invite", False),
@@ -57,6 +58,9 @@ def _invitation(viewer):
             email="ester@example.org",
         )
         user = UserFactory(email="Ester@Example.org")
+    elif viewer == "removed":
+        co_speaker = SubmissionCoSpeakerFactory(submission=submission, removed=True)
+        user = co_speaker.user
     else:
         co_speaker = SubmissionCoSpeakerFactory(submission=submission)
         user = {
@@ -96,6 +100,7 @@ def test_accept_co_speaker_invitation(
 ):
     revalidate = mocker.patch("api.submissions.mutations.trigger_frontend_revalidate")
     submission, co_speaker, user = _invitation(viewer)
+    initial_user = co_speaker.user
     graphql_client.force_login(user)
 
     with django_capture_on_commit_callbacks(execute=True):
@@ -123,7 +128,7 @@ def test_accept_co_speaker_invitation(
     assert repeated["data"]["acceptCoSpeakerInvitation"] == expected
     assert (first_accepted_at is not None) is is_invited
     assert co_speaker.accepted_at == first_accepted_at
-    assert (co_speaker.user == user) is is_invited
+    assert co_speaker.user == (user if is_invited else initial_user)
     assert revalidate.call_count == (1 if is_invited else 0)
     assert submission.co_speaker_user_ids == ([user.id] if is_invited else [])
 

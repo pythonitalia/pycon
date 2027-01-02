@@ -338,6 +338,70 @@ def test_update_submission_co_speakers(
     assert notified_emails == expected_notified_emails
 
 
+@pytest.mark.parametrize("already_invited", [True, False])
+def test_update_submission_readding_removed_co_speaker(
+    graphql_client,
+    user,
+    mocker,
+    django_capture_on_commit_callbacks,
+    already_invited,
+):
+    mock_email = mocker.patch("api.submissions.mutations.send_co_speaker_added_email")
+    conference = ConferenceFactory(
+        topics=("life",),
+        languages=("en",),
+        durations=("10",),
+        active_cfp=True,
+        audience_levels=("adult",),
+        submission_types=("talk",),
+    )
+    submission = SubmissionFactory(
+        speaker_id=user.id,
+        custom_topic="life",
+        custom_duration="10m",
+        custom_audience_level="adult",
+        custom_submission_type="talk",
+        languages=["en"],
+        conference=conference,
+    )
+    co_speaker = SubmissionCoSpeakerFactory(
+        submission=submission,
+        email="ester@example.org",
+        invited=already_invited,
+        accepted=True,
+    )
+
+    graphql_client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        _update_submission(
+            graphql_client,
+            submission=submission,
+            new_co_speaker_emails=[],
+            omit_tags=True,
+        )
+
+    co_speaker.refresh_from_db()
+    assert co_speaker.removed_at is not None
+    assert co_speaker.accepted_at is None
+    assert list(submission.co_speakers.all()) == []
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _update_submission(
+            graphql_client,
+            submission=submission,
+            new_co_speaker_emails=["Ester@example.org"],
+            omit_tags=True,
+        )
+
+    co_speaker.refresh_from_db()
+    assert response["data"]["updateSubmission"]["__typename"] == "Submission"
+    assert co_speaker.removed_at is None
+    assert co_speaker.accepted_at is None
+    assert list(submission.co_speakers.values_list("id", flat=True)) == [co_speaker.id]
+    assert mock_email.delay.call_count == (0 if already_invited else 1)
+
+
 def test_update_submission_failure_keeps_co_speakers(graphql_client, user, mocker):
     mocker.patch.object(
         Participant.objects, "update_or_create", side_effect=RuntimeError

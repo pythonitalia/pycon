@@ -56,6 +56,7 @@ class Participant:
                 | Q(
                     co_speakers__user_id=self.user_id,
                     co_speakers__accepted_at__isnull=False,
+                    co_speakers__removed_at__isnull=True,
                 ),
                 status=submission_models.Submission.STATUS.accepted,
             )

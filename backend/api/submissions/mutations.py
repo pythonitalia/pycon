@@ -389,23 +389,32 @@ def _set_co_speakers(
     submission: submission_models.Submission, emails: list[str]
 ) -> None:
     emails = _normalize_co_speaker_emails(emails)
-    submission.co_speakers.exclude(email__in=emails).delete()
-    existing_emails = _lowercased_emails(
-        submission.co_speakers.values_list("email", flat=True)
-    )
+    submission.co_speakers.exclude(email__in=emails).soft_delete()
+    existing_by_email = {
+        co_speaker.email.lower(): co_speaker
+        for co_speaker in submission_models.SubmissionCoSpeaker.all_objects.filter(
+            submission=submission
+        )
+    }
 
     for email in emails:
-        if email.lower() in existing_emails:
+        co_speaker = existing_by_email.get(email.lower())
+        if co_speaker and co_speaker.removed_at is None:
             continue
 
-        co_speaker = submission_models.SubmissionCoSpeaker.objects.create(
-            submission=submission, email=email
-        )
-        transaction.on_commit(
-            lambda co_speaker_id=co_speaker.id: send_co_speaker_added_email.delay(
-                co_speaker_id=co_speaker_id
+        if co_speaker:
+            co_speaker.restore()
+        else:
+            co_speaker = submission_models.SubmissionCoSpeaker.objects.create(
+                submission=submission, email=email
             )
-        )
+
+        if co_speaker.invited_at is None:
+            transaction.on_commit(
+                lambda co_speaker_id=co_speaker.id: send_co_speaker_added_email.delay(
+                    co_speaker_id=co_speaker_id
+                )
+            )
 
 
 @strawberry.type

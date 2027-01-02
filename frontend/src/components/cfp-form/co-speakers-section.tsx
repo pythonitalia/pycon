@@ -77,6 +77,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
                   size="small"
                   variant="secondary"
                   background="red"
+                  type="button"
                   onClick={(e) => {
                     e.preventDefault();
                     removeEmail(index);
@@ -96,6 +97,7 @@ export const CoSpeakersSection = ({ formState, getErrors }: Props) => {
 
           <div>
             <Button
+              type="button"
               size="small"
               disabled={coSpeakerEmails.length >= MAX_CO_SPEAKERS}
               onClick={(e) => {

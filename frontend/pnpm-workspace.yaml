@@ -19,3 +19,4 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-arm64-msvc@16.4.4'
   - '@next/swc-win32-x64-msvc@16.4.4'
   - next@16.4.4
+  - '@python-italia/pycon-styleguide@0.1.211 || 0.1.212'

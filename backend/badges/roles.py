@@ -55,6 +55,7 @@ def speakers_user_ids(conference: Conference) -> Set[int]:
             conference=conference,
             submission__co_speakers__user_id__isnull=False,
             submission__co_speakers__accepted_at__isnull=False,
+            submission__co_speakers__removed_at__isnull=True,
         )
         .values_list("submission__co_speakers__user_id", flat=True)
         .distinct()
